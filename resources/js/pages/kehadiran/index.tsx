@@ -151,10 +151,11 @@ export default function Index({ attendances, filters, offices, departments, shif
                             <FileSpreadsheet className="h-4 w-4" />
                             <span className="hidden sm:block">Export</span>
                         </Button>
+
                         <Button asChild>
                             <Link href={route('attendance.create')}>
                                 <Plus className="h-4 w-4" />
-                                Attendance
+                                <span className="hidden sm:block">Attendance</span>
                             </Link>
                         </Button>
                     </div>

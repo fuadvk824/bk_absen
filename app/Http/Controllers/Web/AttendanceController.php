@@ -19,7 +19,6 @@ use Illuminate\Validation\ValidationException;
 
 class AttendanceController extends Controller
 {
-
     public function index(Request $request)
     {
         $perPage = $request->get('perPage', 10);
@@ -53,6 +52,7 @@ class AttendanceController extends Controller
             'shifts' => Shift::select('id', 'name_shift')->get(),
         ]);
     }
+    
     public function create()
     {
         $employees = Employee::query()

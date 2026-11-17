@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\ProcessAttendanceImage;
 use App\Services\ImageUploadService;
 use Carbon\Carbon;
 use App\Models\Attendance;
@@ -149,17 +150,6 @@ class HomeController extends Controller
 
     public function checkIn(Request $request, ImageUploadService $imageService)
     {
-        // $request->validate([
-        //     'location_status' => 'required',
-        //     'gambar_checkin' => 'required|image',
-
-        //     'late_reason' => 'nullable|string',
-        //     'late_proof' => 'nullable|image',
-        //     'checkin_at' => 'nullable|date',
-        // ]);
-
-        // $employeeId = $request->user()->employees->id;
-        // $employeeCode = $request->user()->employees->employee_code;
         $employee = $request->user()->employees;
         $employeeId = $employee->id;
         $employeeCode = $employee->employee_code;
@@ -291,12 +281,33 @@ class HomeController extends Controller
                 ], 422);
             }
 
+            // $imagePath = null;
+
+            // if ($request->hasFile('gambar_checkin')) {
+            //     $imagePath = $imageService->upload(
+            //         $request->file('gambar_checkin'),
+            //         'att',
+            //         $employeeCode,
+            //         'attendance'
+            //     );
+            // }
             $imagePath = null;
 
             if ($request->hasFile('gambar_checkin')) {
-                $imagePath = $imageService->upload(
+                $imagePath = $imageService->storeTemporary(
                     $request->file('gambar_checkin'),
                     'att',
+                    $employeeCode,
+                    'attendance'
+                );
+            }
+
+            $lateProofPath = null;
+
+            if ($request->hasFile('late_proof')) {
+                $lateProofPath = $imageService->storeTemporary(
+                    $request->file('late_proof'),
+                    'late',
                     $employeeCode,
                     'attendance'
                 );
@@ -327,10 +338,20 @@ class HomeController extends Controller
                 }
             }
 
+            // $lateProofPath = null;
+
+            // if ($request->hasFile('late_proof')) {
+            //     $lateProofPath = $imageService->upload(
+            //         $request->file('late_proof'),
+            //         'late',
+            //         $employeeCode,
+            //         'attendance'
+            //     );
+            // }
             $lateProofPath = null;
 
             if ($request->hasFile('late_proof')) {
-                $lateProofPath = $imageService->upload(
+                $lateProofPath = $imageService->storeTemporary(
                     $request->file('late_proof'),
                     'late',
                     $employeeCode,
@@ -342,7 +363,7 @@ class HomeController extends Controller
             $finalStatus = $statusUtama . ' - ' . $rangeStatus;
 
             $statusAprv = $isLateWithoutTolerance ? 'pending' : 'onTime';
-            Attendance::create([
+            $attendance = Attendance::create([
                 'employee_id' => $employeeId,
                 'gambar_checkin' => $imagePath,
 
@@ -368,6 +389,27 @@ class HomeController extends Controller
                 'device' => $request->device ?? 'Mobile',
             ]);
 
+            // Dispatch job setelah transaksi database berhasil commit
+            if ($imagePath) {
+                ProcessAttendanceImage::dispatch(
+                    $attendance->id,
+                    'gambar_checkin',
+                    $imagePath,
+                    'att',
+                    $employeeCode
+                )->afterCommit();
+            }
+
+            if ($lateProofPath) {
+                ProcessAttendanceImage::dispatch(
+                    $attendance->id,
+                    'late_proof',
+                    $lateProofPath,
+                    'late',
+                    $employeeCode
+                )->afterCommit();
+            }
+
             return response()->json(['message' => 'Checkin Success'], 201);
         });
     }
@@ -376,16 +418,6 @@ class HomeController extends Controller
         Request $request,
         ImageUploadService $imageService
     ) {
-        // $request->validate([
-        //     'location_status' => 'required',
-        //     'gambar_checkout' => 'required|image',
-        //     'early_reason' => 'nullable|string',
-        //     'checkout_at' => 'nullable|date',
-        // ]);
-
-        // $employee = $request->user()->employees;
-        // $employeeId = $employee->id;
-        // $employeeCode = $employee->employee_code;
         $employee = $request->user()->employees;
         $employeeId = $employee->id;
         $employeeCode = $employee->employee_code;
@@ -448,10 +480,20 @@ class HomeController extends Controller
             $checkOutTime
         ) {
 
+            // $imagePath = null;
+
+            // if ($request->hasFile('gambar_checkout')) {
+            //     $imagePath = $imageService->upload(
+            //         $request->file('gambar_checkout'),
+            //         'att',
+            //         $employeeCode,
+            //         'attendance'
+            //     );
+            // }
             $imagePath = null;
 
             if ($request->hasFile('gambar_checkout')) {
-                $imagePath = $imageService->upload(
+                $imagePath = $imageService->storeTemporary(
                     $request->file('gambar_checkout'),
                     'att',
                     $employeeCode,
@@ -518,6 +560,16 @@ class HomeController extends Controller
 
                 'device' => $request->device ?? 'Mobile',
             ]);
+
+            if ($imagePath) {
+                ProcessAttendanceImage::dispatch(
+                    $attendance->id,
+                    'gambar_checkout',
+                    $imagePath,
+                    'att',
+                    $employeeCode
+                )->afterCommit();
+            }
 
             return response()->json([
                 'message' => 'Checkout berhasil',

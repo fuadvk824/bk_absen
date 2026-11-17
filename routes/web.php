@@ -13,6 +13,7 @@ use App\Http\Controllers\Web\ExportController;
 use App\Http\Controllers\Web\LeaveController;
 use App\Http\Controllers\Web\LeaveSubmitController;
 use App\Http\Controllers\Web\LetterController;
+use App\Http\Controllers\Web\MonitoringAbsensiController;
 use App\Http\Controllers\Web\OffdayRequestController;
 use App\Http\Controllers\Web\OfficeController;
 use App\Http\Controllers\Web\OvertimeController;
@@ -99,8 +100,10 @@ Route::middleware(['auth', 'verified', 'role:super-admin|admin'])->group(functio
 
             Route::post('/', [AttendanceController::class, 'store'])
                 ->name('store');
+
+            Route::get('/monitoring-absensi', [MonitoringAbsensiController::class, 'index'])
+                ->name('monitoring-absensi.index');
         });
-      
 
     Route::prefix('overtime')
         ->name('overtime.')

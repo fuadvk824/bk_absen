@@ -112,11 +112,11 @@ export default function Index({ overtimes, filters, offices, departments }: Prop
     };
     return (
         <AppLayout breadcrumbs={[{ title: 'Pengajuan Lembur', href: route('overtime.index') }]}>
-            <Head title="Lembur" />
+            <Head title="Pengajuan Lembur" />
 
             <div className="space-y-4 p-5">
                 <div className="flex items-center justify-between">
-                    <h1 className="text-xl font-semibold">Lembur</h1>
+                    <h1 className="text-xl font-semibold">Pengajuan Lembur</h1>
 
                     <div className="flex gap-2">
                         <Button variant="outline" onClick={handleResetFilters} className="cursor-pointer">

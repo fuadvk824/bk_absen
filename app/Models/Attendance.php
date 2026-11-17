@@ -114,15 +114,5 @@ class Attendance extends Model
             });
     }
 
-    // public function getTotalWaktuFormatAttribute()
-    // {
-    //     if (!$this->total_waktu) {
-    //         return null;
-    //     }
-
-    //     $jam = floor($this->total_waktu / 60);
-    //     $menit = $this->total_waktu % 60;
-
-    //     return "{$jam} Jam {$menit} Menit";
-    // }
+   
 }

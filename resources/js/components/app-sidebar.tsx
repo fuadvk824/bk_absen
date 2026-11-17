@@ -41,9 +41,19 @@ export function AppSidebar() {
 
         {
             title: 'Kehadiran',
-            href: '/attendance',
             icon: UserPen,
+            children: [
+                {
+                    title: 'Kehadiran',
+                    href: '/attendance',
+                },
+                {
+                    title: 'Belum Absen',
+                    href: '/attendance/monitoring-absensi',
+                },
+            ],
         },
+
         {
             title: 'Pengajuan',
             icon: CalendarArrowUp,
@@ -94,8 +104,8 @@ export function AppSidebar() {
                 },
                 {
                     title: 'BPJS',
-                    href: '/assign-bpjs'
-                }
+                    href: '/assign-bpjs',
+                },
             ],
         },
         {
@@ -223,4 +233,3 @@ export function AppSidebar() {
         </Sidebar>
     );
 }
- 
