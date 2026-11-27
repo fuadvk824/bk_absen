@@ -1,10 +1,12 @@
 
 <?php
 
+use App\Http\Controllers\Api\AttendanceSyncLogController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\HomeController;
 use App\Http\Controllers\Api\LeaveController;
 use App\Http\Controllers\Api\LetterController;
+use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\OffdayRequestController;
 use App\Http\Controllers\Api\OvertimeController;
 use App\Http\Controllers\Api\WorkScheduleController;
@@ -50,13 +52,17 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/myletters', [LetterController::class, 'myletters']);
     Route::post('/letters/{letter}/read', [LetterController::class, 'markAsRead']);
 
-
     Route::get('/offday/schedule', [OffdayRequestController::class, 'schedule']);
     Route::post('/offday/requests', [OffdayRequestController::class, 'store']);
-    Route::delete(
-        '/offday/requests/{id}',
-        [OffdayRequestController::class, 'destroy']
-    );
+    Route::delete('/offday/requests/{id}', [OffdayRequestController::class, 'destroy']);
+
+    Route::prefix('notifications')->group(function () {
+        Route::get('/', [NotificationController::class, 'index']);
+        Route::get('/unread-count', [NotificationController::class, 'unreadCount']);
+        Route::patch('/read-all', [NotificationController::class, 'readAll']);
+        Route::patch('/{notification}/read', [NotificationController::class, 'markAsRead']);
+    });
 
     Route::post('/easter-egg/viewed', [AuthController::class, 'viewed']);
+    Route::post('/attendance-sync-logs', [AttendanceSyncLogController::class, 'store']);
 });

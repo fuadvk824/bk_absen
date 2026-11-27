@@ -6,6 +6,7 @@ use App\Exports\AttendanceExport;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Web\AttendanceResourcee;
 use App\Models\Attendance;
+use App\Models\BusinessUnit;
 use App\Models\Department;
 use App\Models\Office;
 use App\Models\Shift;
@@ -40,6 +41,7 @@ class AttendanceController extends Controller
             'filters' => [
                 'search' => $request->search,
                 'office_ids' => $request->office_ids,
+                'business_unit_id' => $request->business_unit_id,
                 'department_id' => $request->department_id,
                 'shift_id' => $request->shift_id,
                 'start_date' => $request->start_date,
@@ -50,9 +52,13 @@ class AttendanceController extends Controller
             'offices' => Office::select('id', 'name')->get(),
             'departments' => Department::select('id', 'name')->get(),
             'shifts' => Shift::select('id', 'name_shift')->get(),
+            'businessUnits' => BusinessUnit::where('status', 'active')
+                ->select('id', 'name')
+                ->orderBy('name')
+                ->get(),
         ]);
     }
-    
+
     public function create()
     {
         $employees = Employee::query()

@@ -38,12 +38,14 @@ interface Props {
     periodDates: PeriodDate[];
     periodLabel: string;
     offices: Option[];
+    businessUnits: Option[];
     departments: Option[];
     positions: Option[];
     shifts: Shift[];
     filters: {
         search: string;
         office_id: number;
+        business_unit_id?: number;
         department_id: number;
         position_id: number;
         month?: number;
@@ -58,6 +60,7 @@ export default function Index({
     periodDates,
     periodLabel,
     offices,
+    businessUnits,
     departments,
     positions,
     shifts,
@@ -72,6 +75,7 @@ export default function Index({
     const [localFilters, setLocalFilters] = useState<{
         search: string;
         office_id?: number;
+        business_unit_id?: number;
         department_id?: number;
         position_id?: number;
         month: number;
@@ -80,6 +84,7 @@ export default function Index({
     }>({
         search: filters.search ?? '',
         office_id: filters.office_id ?? undefined,
+        business_unit_id: filters.business_unit_id ?? undefined,
         department_id: filters.department_id ?? undefined,
         position_id: filters.position_id ?? undefined,
         month: filters.month ?? defaultMonth,
@@ -93,7 +98,6 @@ export default function Index({
         exportRoute: 'workschedule.export',
         allColumns,
     });
-
 
     const employeesOptimized = useMemo(() => {
         return employees.data.map((emp) => {
@@ -153,6 +157,7 @@ export default function Index({
         const defaultFilters = {
             search: '',
             office_id: undefined,
+            business_unit_id: undefined,
             month: new Date().getMonth() + 1,
             year: new Date().getFullYear(),
             perPage: 10,
@@ -194,12 +199,6 @@ export default function Index({
                 <div className="grid grid-cols-1 gap-3 rounded-xl border p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                     <div className="space-y-1">
                         <Label>Search Nama</Label>
-                        {/* <Input
-                            placeholder="Cari nama karyawan (min. 3 huruf)..."
-                            value={localFilters.search}
-                            onChange={(e) => handleSearchChange(e.target.value)}
-                            className="h-7 p-4 placeholder:text-xs"
-                        /> */}
 
                         <WorkScheduleSearch
                             initialValue={localFilters.search}
@@ -230,10 +229,37 @@ export default function Index({
                         </Select>
                     </div>
                     <div className="space-y-1">
+                        <Label>Unit Bisnis</Label>
+
+                        <Select
+                            value={localFilters.business_unit_id?.toString() ?? 'all'}
+                            onValueChange={(value) =>
+                                handleFilterChange(localFilters, setLocalFilters, 'business_unit_id', value)
+                            }
+                        >
+                            <SelectTrigger className="h-7 p-4">
+                                <SelectValue placeholder="Pilih unit bisnis" />
+                            </SelectTrigger>
+
+                            <SelectContent>
+                                <SelectItem value="all">Semua Unit Bisnis</SelectItem>
+
+                                {businessUnits.map((unit) => (
+                                    <SelectItem key={unit.id} value={unit.id.toString()}>
+                                        {unit.name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+
+                    <div className="space-y-1">
                         <Label>Departemen</Label>
                         <Select
                             value={localFilters.department_id?.toString() ?? 'all'}
-                            onValueChange={(value) => handleFilterChange(localFilters, setLocalFilters, 'department_id', value)}
+                            onValueChange={(value) =>
+                                handleFilterChange(localFilters, setLocalFilters, 'department_id', value)
+                            }
                         >
                             <SelectTrigger className="h-7 p-4">
                                 <SelectValue placeholder="Pilih departemen" />
@@ -252,7 +278,9 @@ export default function Index({
                         <Label>Jabatan</Label>
                         <Select
                             value={localFilters.position_id?.toString() ?? 'all'}
-                            onValueChange={(value) => handleFilterChange(localFilters, setLocalFilters, 'position_id', value)}
+                            onValueChange={(value) =>
+                                handleFilterChange(localFilters, setLocalFilters, 'position_id', value)
+                            }
                         >
                             <SelectTrigger className="h-7 p-4">
                                 <SelectValue placeholder="Pilih jabatan" />

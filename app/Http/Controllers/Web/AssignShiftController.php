@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Web\AssignShiftResource;
+use App\Models\BusinessUnit;
 use App\Models\Employee;
 use App\Models\Office;
 use App\Models\Shift;
@@ -22,8 +23,14 @@ class AssignShiftController extends Controller
 
         $employees = Employee::with(['office:id,name'])
             ->with(['workScheduleCurrentMonth.shift:id,name_shift'])
+            ->whereIn('status', ['magang', 'kontrak'])
             ->when($request->office_id, function ($q) use ($request) {
                 $q->where('office_id', $request->office_id);
+            })
+            ->when($request->business_unit_id, function ($q) use ($request) {
+                $q->whereHas('office', function ($office) use ($request) {
+                    $office->where('business_unit_id', $request->business_unit_id);
+                });
             })
             ->when($request->name, function ($q) use ($request) {
                 $q->where('name', 'like', '%' . $request->name . '%');
@@ -45,15 +52,21 @@ class AssignShiftController extends Controller
         $currentPeriod = sprintf('%s - %s', $startPeriod->translatedFormat('d F Y'), $endPeriod->translatedFormat('d F Y'));
 
         return Inertia::render('data-karyawan/shift-karyawan/assignEmployees', [
-            'shift' => $shift,
+
             'employees' => AssignShiftResource::collection($employees)->response()->getData(true),
-            'offices' => Office::select('id', 'name')->orderBy('name', 'asc')->get(),
-            'currentPeriod' => $currentPeriod,
             'filters' => [
                 'office_id' => $request->office_id,
+                'business_unit_id' => $request->business_unit_id,
                 'name' => $request->name,
                 'perPage' => $perPage,
             ],
+            'offices' => Office::select(['id', 'name'])->orderBy('name', 'asc')->get(),
+            'businessUnits' => BusinessUnit::where('status', 'active')
+                ->select('id', 'name')
+                ->orderBy('name')
+                ->get(),
+            'currentPeriod' => $currentPeriod,
+            'shift' => $shift,
         ]);
     }
 
@@ -146,5 +159,4 @@ class AssignShiftController extends Controller
 
         return back()->with('success', 'Shift berhasil di-assign dan jadwal berhasil dibuat');
     }
-   
 }

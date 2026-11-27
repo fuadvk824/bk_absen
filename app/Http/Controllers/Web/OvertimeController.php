@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 use App\Exports\OvertimeExport;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Web\OvertimeResource;
+use App\Models\BusinessUnit;
 use App\Models\Department;
 use App\Models\Office;
 use App\Models\Overtime;
@@ -24,6 +25,7 @@ class OvertimeController extends Controller
             'filters' => [
                 'search' => $request->search,
                 'office_id' => $request->office_id,
+                'business_unit_id' => $request->business_unit_id,
                 'department_id' => $request->department_id,
                 'start_date' => $request->start_date,
                 'end_date' => $request->end_date,
@@ -32,6 +34,10 @@ class OvertimeController extends Controller
             ],
             'departments' => Department::select(['id', 'name'])->get(),
             'offices' => Office::select(['id', 'name'])->get(),
+            'businessUnits' => BusinessUnit::where('status', 'active')
+                ->select('id', 'name')
+                ->orderBy('name')
+                ->get(),
         ]);
     }
 
@@ -50,7 +56,7 @@ class OvertimeController extends Controller
         return back()->with(
             'success',
             "Status overtime berhasil di {$status}"
-        ); 
+        );
     }
 
     public function export(Request $request)

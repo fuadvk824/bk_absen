@@ -13,7 +13,7 @@ import { useTableActions } from '@/lib/useTableAction';
 import { route } from 'ziggy-js';
 import type { Shift } from '@/types/kategori-masterdata/shiftList';
 import { columnSkenarioKerja } from './column-skenario-kerja';
-import { AlarmClockPlus, FileSpreadsheet, Plus, RefreshCw } from 'lucide-react';
+import { AlarmClockPlus, FileSpreadsheet, RefreshCw } from 'lucide-react';
 
 interface Props {
     shifts: {

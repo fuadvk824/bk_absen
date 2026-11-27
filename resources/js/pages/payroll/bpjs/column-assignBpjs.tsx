@@ -64,10 +64,18 @@ export const columnAssignBpjs = (
             );
         },
     },
+
+    {
+        id: 'nomor',
+        header: () => <div className="flex w-10! items-center justify-center">No.</div>,
+        cell: ({ row }) => <div className="w-10! text-center">{row.index + 1}.</div>,
+    },
+
     {
         accessorKey: 'name',
         header: 'Nama Karyawan',
     },
+    
     {
         accessorFn: (row) => row.office.name,
         id: 'office',
@@ -77,7 +85,7 @@ export const columnAssignBpjs = (
         accessorKey: 'masa_kerja',
         header: 'Masa Kerja',
     },
-    
+
     {
         id: 'status',
         header: 'Status',

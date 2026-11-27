@@ -4,12 +4,12 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\Request;
 
 class Office extends Model
 {
     protected $fillable = [
+        'business_unit_id',
         'office_code',
         'name',
         'image',
@@ -36,14 +36,19 @@ class Office extends Model
         return $this->hasOne(Employee::class);
     }
 
-    public function shifts(): HasMany
+    public function shifts()
     {
         return $this->hasMany(Shift::class);
     }
 
-    public function holidays(): HasMany
+    public function holidays()
     {
         return $this->hasMany(Holiday::class);
+    }
+
+    public function businessUnit()
+    {
+        return $this->belongsTo(BusinessUnit::class);
     }
 
     public function scopeFilter(Builder $query, Request $request): Builder

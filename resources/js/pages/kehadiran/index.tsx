@@ -39,6 +39,7 @@ interface Props {
     filters: {
         search?: string;
         office_ids?: number[];
+        business_unit_id?: number;
         department_id?: number;
         shift_id?: number;
         start_date?: string;
@@ -47,11 +48,12 @@ interface Props {
         perPage?: number;
     };
     offices: Option[];
+    businessUnits: Option[];
     departments: Option[];
     shifts: Option1[];
 }
 
-export default function Index({ attendances, filters, offices, departments, shifts }: Props) {
+export default function Index({ attendances, filters, offices, businessUnits, departments, shifts }: Props) {
     const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
     const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -74,6 +76,7 @@ export default function Index({ attendances, filters, offices, departments, shif
     const [localFilters, setLocalFilters] = useState({
         search: filters.search ?? '',
         office_ids: filters.office_ids ?? [],
+        business_unit_id: filters.business_unit_id ?? undefined,
         department_id: filters.department_id ?? undefined,
         shift_id: filters.shift_id ?? undefined,
         start_date: filters.start_date ?? '',
@@ -114,6 +117,7 @@ export default function Index({ attendances, filters, offices, departments, shif
         const defaultFilters = {
             search: '',
             office_ids: [],
+            business_unit_id: undefined,
             department_id: undefined,
             shift_id: undefined,
             start_date: '',
@@ -239,6 +243,31 @@ export default function Index({ attendances, filters, offices, departments, shif
                                 </div>
                             </PopoverContent>
                         </Popover>
+                    </div>
+
+                    <div className="space-y-1">
+                        <Label>Unit Bisnis</Label>
+
+                        <Select
+                            value={localFilters.business_unit_id?.toString() ?? 'all'}
+                            onValueChange={(value) =>
+                                handleFilterChange(localFilters, setLocalFilters, 'business_unit_id', value)
+                            }
+                        >
+                            <SelectTrigger className="h-7 p-4">
+                                <SelectValue placeholder="Pilih unit bisnis" />
+                            </SelectTrigger>
+
+                            <SelectContent>
+                                <SelectItem value="all">Semua Unit Bisnis</SelectItem>
+
+                                {businessUnits.map((unit) => (
+                                    <SelectItem key={unit.id} value={unit.id.toString()}>
+                                        {unit.name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
                     </div>
 
                     <div className="space-y-1">

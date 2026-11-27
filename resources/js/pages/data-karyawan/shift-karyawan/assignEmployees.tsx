@@ -41,6 +41,10 @@ export interface Employee {
         name_shift: string;
     } | null;
 }
+interface Option {
+    id: number;
+    name: string;
+}
 
 interface Props {
     shift: {
@@ -51,25 +55,25 @@ interface Props {
         data: Employee[];
         meta: PaginationMeta;
     };
-    offices: {
-        id: number;
-        name: string;
-    }[];
+    offices: Option[];
+    businessUnits: Option[];
     filters: {
         name?: string;
         office_id?: number;
+        business_unit_id?: number;
         perPage?: number;
     };
     currentPeriod: string;
 }
 
-export default function AssignEmployees({ shift, employees, offices, filters, currentPeriod }: Props) {
+export default function AssignEmployees({ shift, employees, offices, businessUnits, filters, currentPeriod }: Props) {
     const [selectedIds, setSelectedIds] = useState<number[]>([]);
     const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
     const [isRefreshing, setIsRefreshing] = useState(false);
 
     const [localFilters, setLocalFilters] = useState({
         office_id: filters.office_id ?? undefined,
+        business_unit_id: filters.business_unit_id ?? undefined,
         name: filters.name ?? '',
         perPage: filters.perPage ?? 10,
     });
@@ -103,7 +107,7 @@ export default function AssignEmployees({ shift, employees, offices, filters, cu
 
         if (flash?.success) toast.success(flash.success);
         if (flash?.error) toast.error(flash.error);
-    };                                            
+    };
 
     const handleSubmit = () => {
         if (selectedIds.length === 0) {
@@ -126,6 +130,7 @@ export default function AssignEmployees({ shift, employees, offices, filters, cu
         const defaultFilters = {
             name: '',
             office_id: undefined,
+            business_unit_id: undefined,
             perPage: 10,
         };
 
@@ -250,6 +255,31 @@ export default function AssignEmployees({ shift, employees, offices, filters, cu
                                 {offices.map((office) => (
                                     <SelectItem key={office.id} value={office.id.toString()}>
                                         {office.name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+
+                    <div className="space-y-1">
+                        <Label>Unit Bisnis</Label>
+
+                        <Select
+                            value={localFilters.business_unit_id?.toString() ?? 'all'}
+                            onValueChange={(value) =>
+                                handleFilterChange('business_unit_id', value === 'all' ? undefined : Number(value))
+                            }
+                        >
+                            <SelectTrigger>
+                                <SelectValue placeholder="Semua Unit Bisnis" />
+                            </SelectTrigger>
+
+                            <SelectContent>
+                                <SelectItem value="all">Semua Unit Bisnis</SelectItem>
+
+                                {businessUnits.map((unit) => (
+                                    <SelectItem key={unit.id} value={unit.id.toString()}>
+                                        {unit.name}
                                     </SelectItem>
                                 ))}
                             </SelectContent>

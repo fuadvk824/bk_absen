@@ -31,7 +31,7 @@ interface Props {
 
 export default function Index({ leaves, filters }: Props) {
     const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
- const [isRefreshing, setIsRefreshing] = useState(false);
+    const [isRefreshing, setIsRefreshing] = useState(false);
     const allColumns = ['leave_code', 'leave_name', 'max_days', 'masa_bakti', 'reset'];
 
     const [localFilters, setLocalFilters] = useState({
@@ -47,25 +47,25 @@ export default function Index({ leaves, filters }: Props) {
     });
 
     const searchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
-    
-        const handleSearchChange = (value: string) => {
-            setLocalFilters((prev) => ({
-                ...prev,
-                search: value,
-            }));
-    
-            if (searchTimeout.current) {
-                clearTimeout(searchTimeout.current);
-            }
-    
-            if (value.trim().length < 3 && value.trim().length !== 0) {
-                return;
-            }
-    
-            searchTimeout.current = setTimeout(() => {
-                handleFilterChange({ ...localFilters, search: value }, setLocalFilters, 'search', value);
-            }, 500);
-        };
+
+    const handleSearchChange = (value: string) => {
+        setLocalFilters((prev) => ({
+            ...prev,
+            search: value,
+        }));
+
+        if (searchTimeout.current) {
+            clearTimeout(searchTimeout.current);
+        }
+
+        if (value.trim().length < 3 && value.trim().length !== 0) {
+            return;
+        }
+
+        searchTimeout.current = setTimeout(() => {
+            handleFilterChange({ ...localFilters, search: value }, setLocalFilters, 'search', value);
+        }, 500);
+    };
 
     const [open, setOpen] = useState(false);
     const [selectedLeave, setSelectedLeave] = useState<LeaveList | null>(null);
@@ -89,7 +89,7 @@ export default function Index({ leaves, filters }: Props) {
 
         setLocalFilters(defaultFilters);
 
-        router.get(route('leave.index'), {}, { replace: true,  onFinish: () => setIsRefreshing(false), });
+        router.get(route('leave.index'), {}, { replace: true, onFinish: () => setIsRefreshing(false) });
     };
 
     return (
@@ -102,27 +102,28 @@ export default function Index({ leaves, filters }: Props) {
 
                     <div className="flex gap-2">
                         <Button variant="outline" onClick={handleResetFilters} className="cursor-pointer">
-                             <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
-                             <span className="hidden sm:block">Refresh</span>
+                            <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+                            <span className="hidden sm:block">Refresh</span>
                         </Button>
                         <Button
                             variant="outline"
                             onClick={() => handleExport(columnVisibility)}
                             className="cursor-pointer text-xs"
                         >
-                            <FileSpreadsheet className="h-4 w-4" /><span className="hidden sm:block">Export</span>
+                            <FileSpreadsheet className="h-4 w-4" />
+                            <span className="hidden sm:block">Export</span>
                         </Button>
 
                         <Button className="cursor-pointer text-xs" onClick={openCreate}>
-                            <BriefcaseConveyorBelt className="h-4 w-4" /><span className="hidden sm:block">Tambah</span>
+                            <BriefcaseConveyorBelt className="h-4 w-4" />
+                            <span className="hidden sm:block">Tambah</span>
                         </Button>
                     </div>
                 </div>
                 <div className="grid grid-cols-1 gap-3 rounded-xl border p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                    
                     <div className="space-y-1">
                         <Label className="text-[11px]">Kategori Cuti</Label>
-                         <Input
+                        <Input
                             placeholder="Cari kategori cuti (min. 3 huruf)..."
                             value={localFilters.search}
                             onChange={(e) => handleSearchChange(e.target.value)}

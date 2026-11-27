@@ -38,6 +38,7 @@ class AssignBpjsController extends Controller
 
         $employees = Employee::query()
             ->with('office:id,name')
+            ->where('status', 'kontrak')
             ->addSelect([
                 'latest_salary_id' => $latestSalaryId,
                 'latest_bpjs' => $latestBpjs,
@@ -116,7 +117,7 @@ class AssignBpjsController extends Controller
                 ->response()
                 ->getData(true),
 
-            'offices' => Office::select('id', 'name')->get(),
+            'offices' => Office::select(['id', 'name'])->get(),
 
             'filters' => [
                 'office_id' => $request->office_id,
@@ -151,7 +152,9 @@ class AssignBpjsController extends Controller
         ) {
             $employees = Employee::whereIn(
                 'id',
-                $validated['employee_ids']
+                $validated['employee_ids'],
+                'and',
+                false,
             )->get();
 
             foreach ($employees as $employee) {

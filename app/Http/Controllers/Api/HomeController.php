@@ -21,7 +21,7 @@ class HomeController extends Controller
         $user = $request->user();
 
         $employee = $user
-            ->employees()
+            ->employee()
             ->with(['office', 'department', 'position', 'shift.shiftDetails'])
             ->first();
 
@@ -66,7 +66,7 @@ class HomeController extends Controller
     public function attendance(Request $request)
     {
         $today = Carbon::today()->toDateString();
-        $employeeId = $request->user()->employees->id;
+        $employeeId = $request->user()->employee->id;
 
         $attendance = Attendance::query()
             ->where('employee_id', $employeeId)
@@ -103,7 +103,10 @@ class HomeController extends Controller
             }
             $hasShift = !is_null($scheduleDay);
         }
-        $is_off = ($scheduleDay?->is_off ?? false) || !is_null($leave);
+
+        // $is_off = ($scheduleDay?->is_off ?? false) || !is_null($leave);
+        $is_leave = !is_null($leave);
+        $is_off = ($scheduleDay?->is_off ?? false) || $is_leave;
 
         if (!$attendance) {
             return response()->json([
@@ -111,7 +114,9 @@ class HomeController extends Controller
                 'check_in' => null,
                 'check_out' => null,
                 'total_waktu' => null,
+
                 'is_off' => $is_off,
+                'is_leave' => $is_leave,
                 'has_shift' => $hasShift,
                 'limit_late' => $limitLate,
             ]);
@@ -144,13 +149,14 @@ class HomeController extends Controller
             'total_waktu' => $totalWaktu ?? null,
 
             'is_off' => $is_off,
+            'is_leave' => $is_leave,
             'has_shift' => $hasShift,
         ]);
     }
 
     public function checkIn(Request $request, ImageUploadService $imageService)
     {
-        $employee = $request->user()->employees;
+        $employee = $request->user()->employee;
         $employeeId = $employee->id;
         $employeeCode = $employee->employee_code;
 
@@ -176,11 +182,6 @@ class HomeController extends Controller
 
         $timezone = $employee->office?->timezone ?? 'Asia/Jakarta';
 
-        // if ($request->filled('checkin_at')) {
-        //     $checkInTime = Carbon::parse($request->checkin_at)->timezone($timezone);
-        // } else {
-        //     $checkInTime = Carbon::now($timezone);
-        // }
         if ($request->filled('checkin_at')) {
             $checkInTime = Carbon::parse(
                 $request->checkin_at,
@@ -418,7 +419,7 @@ class HomeController extends Controller
         Request $request,
         ImageUploadService $imageService
     ) {
-        $employee = $request->user()->employees;
+        $employee = $request->user()->employee;
         $employeeId = $employee->id;
         $employeeCode = $employee->employee_code;
 
@@ -480,16 +481,6 @@ class HomeController extends Controller
             $checkOutTime
         ) {
 
-            // $imagePath = null;
-
-            // if ($request->hasFile('gambar_checkout')) {
-            //     $imagePath = $imageService->upload(
-            //         $request->file('gambar_checkout'),
-            //         'att',
-            //         $employeeCode,
-            //         'attendance'
-            //     );
-            // }
             $imagePath = null;
 
             if ($request->hasFile('gambar_checkout')) {

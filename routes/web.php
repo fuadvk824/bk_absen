@@ -5,6 +5,8 @@ use App\Http\Controllers\Web\AssignBpjsController;
 use App\Http\Controllers\Web\AssignLeaveController;
 use App\Http\Controllers\Web\AssignShiftController;
 use App\Http\Controllers\Web\AttendanceController;
+use App\Http\Controllers\Web\AttendanceSyncLogController;
+use App\Http\Controllers\Web\BusinessUnitController;
 use App\Http\Controllers\Web\DepartmentController;
 use App\Http\Controllers\Web\EasterEggViewController;
 use App\Http\Controllers\Web\EmployeeBroadcastController;
@@ -14,6 +16,7 @@ use App\Http\Controllers\Web\LeaveController;
 use App\Http\Controllers\Web\LeaveSubmitController;
 use App\Http\Controllers\Web\LetterController;
 use App\Http\Controllers\Web\MonitoringAbsensiController;
+use App\Http\Controllers\Web\NotificationCampaignController;
 use App\Http\Controllers\Web\OffdayRequestController;
 use App\Http\Controllers\Web\OfficeController;
 use App\Http\Controllers\Web\OvertimeController;
@@ -258,6 +261,38 @@ Route::middleware(['auth', 'verified', 'role:super-admin|admin'])->group(functio
             Route::patch('/', 'patch')->name('patch');
         });
 
+
+    Route::prefix('business-unit')
+        ->name('business-unit.')
+        ->group(function () {
+            Route::get('/', [BusinessUnitController::class, 'index'])->name('index');
+            Route::get('/create', [BusinessUnitController::class, 'create'])->name('create');
+            Route::post('/', [BusinessUnitController::class, 'store'])->name('store');
+            Route::get('/{business_unit}/edit', [BusinessUnitController::class, 'edit'])->name('edit');
+            Route::put('/{business_unit}', [BusinessUnitController::class, 'update'])->name('update');
+            Route::delete('/{business_unit}', [BusinessUnitController::class, 'destroy'])->name('destroy');
+
+            Route::get('/{business_unit}/assign-offices', [
+                BusinessUnitController::class,
+                'assignOffices',
+            ])->name('assign-offices');
+
+            Route::put('/{business_unit}/assign-offices', [
+                BusinessUnitController::class,
+                'updateOffices',
+            ])->name('update-offices');
+        });
+
+    Route::prefix('notification-campaign')
+        ->name('notification-campaign.')
+        ->controller(NotificationCampaignController::class)
+        ->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/create', 'create')->name('create');
+            Route::post('/', 'store')->name('store');
+            Route::get('/{campaign}', 'show')->name('show');
+        });
+
     Route::middleware(['auth', 'role:super-admin'])
         ->group(function () {
             Route::get(
@@ -273,6 +308,10 @@ Route::middleware(['auth', 'verified', 'role:super-admin|admin'])->group(functio
                 '/broadcast',
                 [EmployeeBroadcastController::class, 'send']
             )->name('employee.broadcast.send');
+            Route::get(
+                '/attendance-sync-logs',
+                [AttendanceSyncLogController::class, 'index']
+            )->name('attendance-sync-log.index');
         });
 
     Route::get('/employee/export', [EmployeeController::class, 'export'])->name('employee.export');

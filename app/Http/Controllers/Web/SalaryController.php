@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Web\SalaryRequest;
 use App\Http\Resources\Web\SalaryResource;
+use App\Models\BusinessUnit;
 use App\Models\Employee;
 use App\Models\Office;
 use App\Models\Salary;
@@ -29,6 +30,11 @@ class SalaryController extends Controller
             ->when($request->filled('office_id'), function ($q) use ($request) {
                 $q->whereHas('employee', function ($emp) use ($request) {
                     $emp->where('office_id', $request->office_id);
+                });
+            })
+            ->when($request->filled('business_unit_id'), function ($q) use ($request) {
+                $q->whereHas('employee.office', function ($office) use ($request) {
+                    $office->where('business_unit_id', $request->business_unit_id);
                 });
             })
             ->when($request->filled('min_salary'), function ($q) use ($request) {
@@ -65,6 +71,12 @@ class SalaryController extends Controller
                 ->select('id', 'name')
                 ->orderBy('name', 'asc')
                 ->get(),
+                
+            'businessUnits' => BusinessUnit::query()
+                ->where('status', 'active')
+                ->select('id', 'name')
+                ->orderBy('name')
+                ->get(),
 
             'filters' => [
                 'search' => $request->search,
@@ -72,6 +84,7 @@ class SalaryController extends Controller
                 'min_salary' => $request->min_salary,
                 'max_salary' => $request->max_salary,
                 'office_id' => $request->office_id,
+                'business_unit_id' => $request->business_unit_id,
             ],
         ]);
     }

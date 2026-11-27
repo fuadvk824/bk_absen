@@ -26,7 +26,7 @@ class EmployeesExport implements
     use Exportable;
 
     protected array $columns;
-    protected $employees;
+    protected $employee;
     protected int $rowNumber = 0;
 
     protected array $availableColumns = [
@@ -56,7 +56,7 @@ class EmployeesExport implements
 
     public function __construct(Request $request)
     {
-        $this->employees = Employee::with([
+        $this->employee = Employee::with([
             'user',
             'office',
             'department',
@@ -67,62 +67,7 @@ class EmployeesExport implements
             ->get();
     }
 
-    // public function registerEvents(): array
-    // {
-    //     return [
-    //         AfterSheet::class => function (AfterSheet $event) {
-    //             $sheet = $event->sheet->getDelegate();
-    //             $lastColumn = $sheet->getHighestColumn();
-
-    //             $sheet->insertNewRowBefore(1, 1);
-    //             $sheet->setCellValue('A1', 'REKAP DATA KARYAWAN');
-    //             $sheet->mergeCells("A1:{$lastColumn}1");
-    //             $sheet->getStyle('A1')->applyFromArray([
-    //                 'font' => [
-    //                     'bold' => true,
-    //                     'size' => 16,
-    //                 ],
-    //                 'alignment' => [
-    //                     'horizontal' => Alignment::HORIZONTAL_CENTER,
-    //                     'vertical' => Alignment::VERTICAL_CENTER,
-    //                 ],
-    //             ]);
-
-    //             $sheet->insertNewRowBefore(2, 1);
-    //             $sheet->setCellValue(
-    //                 'A2',
-    //                 'Tanggal Export: ' . now()->format('d-m-Y'),
-    //             );
-    //             $sheet->mergeCells("A2:{$lastColumn}2");
-    //             $sheet->getStyle('A2')->applyFromArray([
-    //                 'font' => [
-    //                     'bold' => false,
-    //                     'size' => 12,
-    //                 ],
-    //                 'alignment' => [
-    //                     'horizontal' => Alignment::HORIZONTAL_CENTER,
-    //                     'vertical' => Alignment::VERTICAL_CENTER,
-    //                 ],
-    //             ]);
-    //             $sheet->mergeCells("A3:{$lastColumn}3");
-    //             $sheet->getStyle("A4:{$lastColumn}4")->applyFromArray([
-    //                 'font' => [
-    //                     'bold' => true,
-    //                     'color' => ['rgb' => 'FFFFFF'],
-    //                 ],
-    //                 'fill' => [
-    //                     'fillType' => Fill::FILL_SOLID,
-    //                     'startColor' => ['rgb' => '33B8FF'],
-    //                 ],
-    //                 'alignment' => [
-    //                     'horizontal' => Alignment::HORIZONTAL_CENTER,
-    //                 ],
-
-
-    //             ]);
-    //         },
-    //     ];
-    // }
+   
     public function registerEvents(): array
     {
         return [
@@ -182,7 +127,7 @@ class EmployeesExport implements
 
     public function collection()
     {
-        return $this->employees;
+        return $this->employee;
     }
 
     public function headings(): array

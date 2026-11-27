@@ -37,6 +37,7 @@ interface Props {
     filters: {
         search?: string;
         office_id?: number;
+        business_unit_id?: number;
         leave_category_id?: number;
         start_date?: string;
         end_date?: string;
@@ -44,10 +45,11 @@ interface Props {
         perPage?: number;
     };
     offices: Option[];
+    businessUnits: Option[];
     leaveCategories: Option[];
 }
 
-export default function Index({ leaves, filters, offices, leaveCategories }: Props) {
+export default function Index({ leaves, filters, offices, businessUnits, leaveCategories }: Props) {
     const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
     const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -56,6 +58,7 @@ export default function Index({ leaves, filters, offices, leaveCategories }: Pro
     const [localFilters, setLocalFilters] = useState({
         search: filters.search ?? '',
         office_id: filters.office_id ?? undefined,
+        business_unit_id: filters.business_unit_id ?? undefined,
         leave_category_id: filters.leave_category_id ?? undefined,
         start_date: filters.start_date ?? '',
         end_date: filters.end_date ?? '',
@@ -96,6 +99,7 @@ export default function Index({ leaves, filters, offices, leaveCategories }: Pro
         const defaultFilters = {
             search: '',
             office_id: undefined,
+            business_unit_id: undefined,
             leave_category_id: undefined,
             start_date: '',
             end_date: '',
@@ -160,6 +164,30 @@ export default function Index({ leaves, filters, offices, leaveCategories }: Pro
                                 {offices.map((office) => (
                                     <SelectItem key={office.id} value={office.id.toString()}>
                                         {office.name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div className="space-y-1">
+                        <Label>Unit Bisnis</Label>
+
+                        <Select
+                            value={localFilters.business_unit_id?.toString() ?? 'all'}
+                            onValueChange={(value) =>
+                                handleFilterChange(localFilters, setLocalFilters, 'business_unit_id', value)
+                            }
+                        >
+                            <SelectTrigger className="h-7 p-4">
+                                <SelectValue placeholder="Pilih unit bisnis" />
+                            </SelectTrigger>
+
+                            <SelectContent>
+                                <SelectItem value="all">Semua Unit Bisnis</SelectItem>
+
+                                {businessUnits.map((unit) => (
+                                    <SelectItem key={unit.id} value={unit.id.toString()}>
+                                        {unit.name}
                                     </SelectItem>
                                 ))}
                             </SelectContent>

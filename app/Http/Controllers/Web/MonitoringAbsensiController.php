@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Web\MonitoringAbsensiResource;
+use App\Models\BusinessUnit;
 use App\Models\Office;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -26,6 +27,11 @@ class MonitoringAbsensiController extends Controller
 
         if ($officeId === 'all' || $officeId === '') {
             $officeId = null;
+        }
+        $businessUnitId = $request->input('business_unit_id');
+
+        if ($businessUnitId === 'all' || $businessUnitId === '') {
+            $businessUnitId = null;
         }
 
         // Gunakan tanggal pilihan, default hari ini
@@ -64,7 +70,6 @@ class MonitoringAbsensiController extends Controller
                     ->orderByDesc('ws.start_date')
                     ->limit(1);
             }, 'shift_id')
-
             ->selectSub(function ($query) use ($date) {
                 $query->from('work_schedule_days as wsd')
                     ->join(
@@ -112,7 +117,6 @@ class MonitoringAbsensiController extends Controller
                     ->whereColumn('a.employee_id', 'e.id')
                     ->where('a.tanggal', $date);
             })
-
             ->whereNotExists(function ($query) use ($date) {
                 $query->select(DB::raw(1))
                     ->from('leaves as l')
@@ -131,6 +135,15 @@ class MonitoringAbsensiController extends Controller
                         ->orWhere('e.employee_code', 'like', "%{$search}%");
                 });
             })
+            ->when($businessUnitId, function ($query) use ($businessUnitId) {
+                $query->whereExists(function ($subQuery) use ($businessUnitId) {
+                    $subQuery->select(DB::raw(1))
+                        ->from('offices as office_filter')
+                        ->whereColumn('office_filter.id', 'e.office_id')
+                        ->where('office_filter.business_unit_id', $businessUnitId);
+                });
+            })
+
             ->when($officeId, function ($query) use ($officeId) {
                 $query->where('e.office_id', $officeId);
             })
@@ -146,16 +159,21 @@ class MonitoringAbsensiController extends Controller
                 'employees' => MonitoringAbsensiResource::collection($employees)
                     ->response()
                     ->getData(true),
-                'offices' => Office::select('id', 'name')->get(),
+                'offices' => Office::select(['id', 'name'])->get(),
+                'businessUnits' => BusinessUnit::where('status', 'active')
+                    ->select('id', 'name')
+                    ->orderBy('name')
+                    ->get(),
 
                 'filters' => [
                     'search' => $request->search,
                     'perPage' => $perPage,
                     'office_id' => $officeId,
-                     'date' => $date,
+                      'business_unit_id' => $businessUnitId,
+                    'date' => $date,
                 ],
 
-                'today' => Carbon::today()->toDateString(),
+                'today' => $date,
             ]
         );
     }

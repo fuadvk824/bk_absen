@@ -31,41 +31,43 @@ class OffdayRequestController extends Controller
             ], 404);
         }
 
-
         $now = now();
 
-        $periodStart = $now->copy()
-            ->startOfMonth()
+        // Periode jadwal mengikuti siklus pengajuan tanggal 21-24.
+        $periodBase = $now->copy()->startOfMonth();
+
+        if ($now->day < 21) {
+            $periodBase->subMonthNoOverflow();
+        }
+
+        $periodStart = $periodBase->copy()
             ->day(26)
             ->toDateString();
 
-        $periodEnd = $now->copy()
+        $periodEnd = $periodBase->copy()
             ->addMonthNoOverflow()
-            ->startOfMonth()
             ->day(25)
             ->toDateString();
 
-        $today = $now->toDateString();
-
-        $rangeStart = max($today, $periodStart);
+        $canSubmit = $now->day >= 21 && $now->day <= 24;
 
         $query = WorkSchedule::query()
             ->where('employee_id', $employee->id)
             ->whereHas('workScheduleDays', function ($query) use (
-                $rangeStart,
+                $periodStart,
                 $periodEnd
             ) {
                 $query
-                    ->whereDate('work_date', '>=', $rangeStart)
+                    ->whereDate('work_date', '>=', $periodStart)
                     ->whereDate('work_date', '<=', $periodEnd);
             })
             ->with([
                 'workScheduleDays' => function ($query) use (
-                    $rangeStart,
+                    $periodStart,
                     $periodEnd
                 ) {
                     $query
-                        ->whereDate('work_date', '>=', $rangeStart)
+                        ->whereDate('work_date', '>=', $periodStart)
                         ->whereDate('work_date', '<=', $periodEnd)
                         ->orderBy('work_date');
                 },
@@ -96,7 +98,7 @@ class OffdayRequestController extends Controller
             ->where('employee_id', $employee->id)
             ->where('status', 'pending')
             ->whereIn('work_schedule_day_id', $dayIds)
-            ->whereDate('date', '>=', $rangeStart)
+            ->whereDate('date', '>=', $periodStart)
             ->whereDate('date', '<=', $periodEnd)
             ->get([
                 'id',
@@ -127,7 +129,7 @@ class OffdayRequestController extends Controller
             ->where('employees.department_id', $employee->department_id)
             ->where('employees.position_id', $employee->position_id)
             ->where('work_schedule_days.is_off', true)
-            ->whereDate('work_schedule_days.work_date', '>=', $rangeStart)
+            ->whereDate('work_schedule_days.work_date', '>=', $periodStart)
             ->whereDate('work_schedule_days.work_date', '<=', $periodEnd);
 
         if ($request->filled('year')) {
@@ -179,7 +181,7 @@ class OffdayRequestController extends Controller
             ->where('employees.department_id', $employee->department_id)
             ->where('employees.position_id', $employee->position_id)
             ->where('offday_requests.status', 'pending')
-            ->whereDate('offday_requests.date', '>=', $rangeStart)
+            ->whereDate('offday_requests.date', '>=', $periodStart)
             ->whereDate('offday_requests.date', '<=', $periodEnd);
 
         if ($request->filled('year')) {
@@ -216,6 +218,7 @@ class OffdayRequestController extends Controller
 
             'period_start' => $periodStart,
             'period_end' => $periodEnd,
+            'can_submit' => $canSubmit,
 
             'data' => $schedules->map(function ($schedule) use (
                 $pendingRequests
@@ -329,6 +332,31 @@ class OffdayRequestController extends Controller
                 'message' => 'Data employee tidak ditemukan.',
             ], 404);
         }
+        $now = now();
+
+        // Hanya boleh mengajukan tanggal 21-24.
+        if ($now->day < 21 || $now->day > 24) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Pengajuan perubahan jadwal hanya dibuka tanggal 21-24 setiap bulan.',
+            ], 422);
+        }
+
+        // Tentukan periode jadwal yang boleh diajukan.
+        $periodBase = $now->copy()->startOfMonth();
+
+        if ($now->day < 21) {
+            $periodBase->subMonthNoOverflow();
+        }
+
+        $periodStart = $periodBase->copy()
+            ->day(26)
+            ->toDateString();
+
+        $periodEnd = $periodBase->copy()
+            ->addMonthNoOverflow()
+            ->day(25)
+            ->toDateString();
 
         $validated = $request->validate([
             'reason' => ['required', 'string', 'max:1000',],
@@ -337,7 +365,12 @@ class OffdayRequestController extends Controller
             'changes.*.status' => ['required',  Rule::in(['masuk', 'libur']),],
         ]);
 
-        return DB::transaction(function () use ($validated, $employee) {
+        return DB::transaction(function () use (
+            $validated,
+            $employee,
+            $periodStart,
+            $periodEnd
+        ) {
 
             $dayIds = collect($validated['changes'])->pluck('work_schedule_day_id')->values();
             $today = now()->toDateString();
@@ -351,6 +384,10 @@ class OffdayRequestController extends Controller
                 )
                 ->where('work_schedules.employee_id', $employee->id)
                 ->whereIn('work_schedule_days.id', $dayIds)
+                ->whereBetween('work_schedule_days.work_date', [
+                    $periodStart,
+                    $periodEnd,
+                ])
                 ->select([
                     'work_schedule_days.id',
                     'work_schedule_days.work_date',
@@ -362,7 +399,7 @@ class OffdayRequestController extends Controller
             if ($days->count() !== $dayIds->count()) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Terdapat jadwal yang bukan milik Anda.',
+                    'message' => 'Terdapat jadwal yang bukan milik Anda atau berada di luar periode pengajuan.',
                 ], 422);
             }
 

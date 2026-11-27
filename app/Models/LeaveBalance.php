@@ -13,6 +13,7 @@ class LeaveBalance extends Model
         'used_days',
         'remaining_days',
         'year',
+        'month',
     ];
 
     public function employee()

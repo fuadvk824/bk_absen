@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Web\LeaveSubmitResource;
+use App\Models\BusinessUnit;
 use App\Models\Leave;
 use App\Models\LeaveBalance;
 use App\Models\LeaveCategory;
@@ -26,11 +27,16 @@ class LeaveSubmitController extends Controller
                 'search' => $request->search,
                 'status' => $request->status,
                 'office_id' => $request->office_id,
+                'business_unit_id' => $request->business_unit_id,
                 'leave_category_id' => $request->leave_category_id,
                 'perPage' => $perPage,
             ],
 
             'offices' => Office::select('id', 'name')->get(),
+            'businessUnits' => BusinessUnit::where('status', 'active')
+                ->select('id', 'name')
+                ->orderBy('name')
+                ->get(),
             'leaveCategories' => LeaveCategory::select('id', 'leave_name')->get(),
         ]);
     }

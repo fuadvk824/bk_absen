@@ -25,27 +25,15 @@ class Leave extends Model
         'status',
     ];
 
-    // protected $casts = [
-    //     'start_date' => 'date:d-m-Y',
-    //     'end_date' => 'date:d-m-Y',
-    // ];
-
-    /**
-     * Relasi ke employee
-     */
     public function employee()
     {
         return $this->belongsTo(Employee::class);
     }
 
-    /**
-     * Relasi ke leave category
-     */
     public function leaveCategory()
     {
         return $this->belongsTo(LeaveCategory::class, 'leave_categories_id');
     }
-
 
     public function scopeFilter(Builder $query, Request $request): Builder
     {
@@ -65,6 +53,11 @@ class Leave extends Model
             ->when($request->office_id, function ($query) use ($request) {
                 $query->whereHas('employee', function ($q) use ($request) {
                     $q->where('office_id', $request->office_id);
+                });
+            })
+            ->when($request->business_unit_id, function ($q) use ($request) {
+                $q->whereHas('employee.office', function ($office) use ($request) {
+                    $office->where('business_unit_id', $request->business_unit_id);
                 });
             })
             ->when($request->leave_category_id, function ($query) use ($request) {

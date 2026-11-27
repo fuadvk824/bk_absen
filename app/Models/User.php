@@ -9,6 +9,8 @@ use Illuminate\Notifications\Notifiable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
+use App\Models\Notification as CustomNotification;
 
 class User extends Authenticatable
 {
@@ -59,7 +61,7 @@ class User extends Authenticatable
         ];
     }
 
-    public function employees()
+    public function employee()
     {
         return $this->hasOne(Employee::class);
     }
@@ -83,8 +85,22 @@ class User extends Authenticatable
     {
         return $this->hasMany(ActivityLog::class);
     }
+
     public function eastereggview()
     {
         return $this->hasMany(EasterEggView::class);
+    }
+
+
+    public function notificationCampaigns()
+    {
+        return $this->hasMany(NotificationCampaign::class, 'created_by');
+    }
+    public function notifications(): MorphMany
+    {
+        return $this->morphMany(
+            CustomNotification::class,
+            'notifiable'
+        )->latest();
     }
 }

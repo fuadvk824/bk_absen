@@ -119,6 +119,14 @@ class Employee extends Model
             ->when($request->position_id, fn($q) => $q->where('position_id', $request->position_id))
             ->when($request->department_id, fn($q) => $q->where('department_id', $request->department_id))
             ->when($request->office_id, fn($q) => $q->where('office_id', $request->office_id))
+            ->when($request->business_unit_id, function ($q) use ($request) {
+                $q->whereHas('office', function ($office) use ($request) {
+                    $office->where(
+                        'business_unit_id',
+                        $request->business_unit_id
+                    );
+                });
+            })
             ->when($request->status, fn($q) => $q->where('status', $request->status));
     }
 }

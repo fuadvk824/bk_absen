@@ -1,0 +1,44 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('notification_campaigns', function (Blueprint $table) {
+            $table->id();
+
+            $table->string('title');
+            $table->text('message');
+
+            $table->string('category', 30)->default('announcement');
+            $table->string('priority', 20)->default('normal');
+
+            $table->string('target_type', 20);
+            $table->json('target_data')->nullable();
+
+            $table->foreignId('created_by')
+                ->nullable()
+                ->constrained('employees')
+                ->nullOnDelete();
+
+            $table->string('status', 20)->default('draft');
+
+            $table->timestamp('sent_at')->nullable();
+            $table->timestamps();
+
+            $table->index(['status', 'created_at']);
+            $table->index(['category', 'created_at']);
+            $table->index(['target_type', 'created_at']);
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('notification_campaigns');
+    }
+};

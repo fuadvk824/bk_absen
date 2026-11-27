@@ -49,10 +49,7 @@ class LeaveController extends Controller
                 ];
             });
 
-        $balances = LeaveBalance::with('leaveCategory')
-            ->where('employee_id', $employee->id)
-            ->where('year', now()->year)
-            ->get()
+        $balances = $this->getActiveLeaveBalances($employee->id)
             ->map(function ($balance) {
                 return [
                     'leave_name' => $balance->leaveCategory->leave_name ?? null,
@@ -86,17 +83,15 @@ class LeaveController extends Controller
             );
         }
 
-        $categories = LeaveBalance::with('leaveCategory')
-            ->where('employee_id', $employee->id)
-            ->where('year', now()->year)
-            ->get()
+        $categories = $this->getActiveLeaveBalances($employee->id)
             ->map(function ($balance) {
                 return [
                     'id' => $balance->leave_category_id,
                     'leave_name' => $balance->leaveCategory->leave_name ?? null,
                     'remaining_days' => $balance->remaining_days,
                 ];
-            });
+            })
+            ->values();
 
         return response()->json([
             'success' => true,
@@ -107,7 +102,7 @@ class LeaveController extends Controller
     public function store(Request $request)
     {
         try {
-            $employeeId = $request->user()->employees->id;
+            $employeeId = $request->user()->employee->id;
 
             $request->validate([
                 'leave_categories_id' => 'required|exists:leave_categories,id',
@@ -142,11 +137,11 @@ class LeaveController extends Controller
                 $end = Carbon::parse($request->end_date);
                 $totalDays = $start->diffInDays($end) + 1;
 
-                $balance = LeaveBalance::where([
-                    'employee_id' => $employeeId,
-                    'leave_category_id' => $request->leave_categories_id,
-                    'year' => now()->year,
-                ])->first();
+                $balance = $this->getActiveLeaveBalances($employeeId)
+                    ->firstWhere(
+                        'leave_category_id',
+                        $request->leave_categories_id
+                    );
 
                 if (!$balance) {
                     return response()->json(
@@ -201,5 +196,30 @@ class LeaveController extends Controller
                 500,
             );
         }
+    }
+
+    private function getActiveLeaveBalances($employeeId)
+    {
+        $now = now();
+
+        return LeaveBalance::with('leaveCategory')
+            ->where('employee_id', $employeeId)
+            ->where('year', $now->year)
+            ->where(function ($query) use ($now) {
+
+                $query->where(function ($q) use ($now) {
+                    $q->where('month', $now->month)
+                        ->whereHas('leaveCategory', function ($category) {
+                            $category->where('reset', 'bulanan');
+                        });
+                })
+                    ->orWhere(function ($q) {
+                        $q->where('month', 0)
+                            ->whereHas('leaveCategory', function ($category) {
+                                $category->where('reset', 'tahunan');
+                            });
+                    });
+            })
+            ->get();
     }
 }

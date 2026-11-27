@@ -3,6 +3,11 @@ import { MonitoringAbsensi } from '@/types/kehadiran/monitoring-absensi';
 
 export const columns: ColumnDef<MonitoringAbsensi>[] = [
     {
+        id: 'nomor',
+        header: () => <div className="flex w-10! items-center justify-center">No.</div>,
+        cell: ({ row }) => <div className="w-10! text-center">{row.index + 1}.</div>,
+    },
+    {
         accessorKey: 'employee_code',
         header: 'Kode Karyawan',
         cell: ({ row }) => <span className="font-medium">{row.original.employee_code}</span>,

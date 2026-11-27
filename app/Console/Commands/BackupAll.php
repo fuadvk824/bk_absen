@@ -15,8 +15,8 @@ class BackupAll extends Command
         $this->info('=== Backup Database ===');
         $this->call('db:backup');
 
-        $this->info('=== Backup Storage ===');
-        $this->call('storage:backup');
+        // $this->info('=== Backup Storage ===');
+        // $this->call('storage:backup');
 
         $this->info('Semua backup selesai.');
         return Command::SUCCESS;

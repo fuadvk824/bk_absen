@@ -17,6 +17,7 @@ use Inertia\Inertia;
 use App\Exports\EmployeesExport;
 use App\Http\Resources\Web\EmployeeResource;
 use App\Mail\EmployeeAccountMail;
+use App\Models\BusinessUnit;
 use App\Models\Salary;
 use App\Models\User;
 use App\Services\CodeGeneratorService;
@@ -39,21 +40,26 @@ class EmployeeController extends Controller
                 'position_id' => $request->position_id,
                 'department_id' => $request->department_id,
                 'office_id' => $request->office_id,
+                'business_unit_id' => $request->business_unit_id,
                 'status' => $request->status,
                 'perPage' => $perPage,
             ],
             'totalEmployees' => Employee::count(),
-            'positions' => Position::select('id', 'name')->get(),
-            'departments' => Department::select('id', 'name')->get(),
-            'offices' => Office::select('id', 'name')->get(),
+            'positions' => Position::select(['id', 'name'])->get(),
+            'departments' => Department::select(['id', 'name'])->get(),
+            'offices' => Office::select(['id', 'name'])->get(),
+            'businessUnits' => BusinessUnit::where('status', 'active')
+                ->select(['id', 'name'])
+                ->orderBy('name')
+                ->get(),
         ]);
     }
     public function create()
     {
         return Inertia::render('data-karyawan/karyawan/create', [
-            'offices' => Office::select('id', 'name')->orderBy('name')->get(),
-            'departments' => Department::select('id', 'name')->orderBy('name')->get(),
-            'positions' => Position::select('id', 'name')->orderBy('name')->get(),
+            'offices' => Office::select(['id', 'name'])->orderBy('name', 'asc')->get(),
+            'departments' => Department::select(['id', 'name'])->orderBy('name', 'asc')->get(),
+            'positions' => Position::select(['id', 'name'])->orderBy('name', 'asc')->get(),
         ]);
     }
 
@@ -112,9 +118,9 @@ class EmployeeController extends Controller
             'user' => $employee->user,
             'employee' => $employee,
 
-            'offices' => Office::select('id', 'name')->get(),
-            'departments' => Department::select('id', 'name')->get(),
-            'positions' => Position::select('id', 'name')->get(),
+            'offices' => Office::select(['id', 'name'])->get(),
+            'departments' => Department::select(['id', 'name'])->get(),
+            'positions' => Position::select(['id', 'name'])->get(),
         ]);
     }
 
@@ -141,23 +147,12 @@ class EmployeeController extends Controller
                 'kontrak_mulai_tanggal' => $validated['kontrak_mulai_tanggal'] ?? null,
                 'kontrak_selesai_tanggal' => $validated['kontrak_selesai_tanggal'] ?? null,
             ]);
-
-            $salary = Salary::firstOrCreate(
-                ['employee_id' => $employee->id],
-                [
-                    'effective_from' => now()->toDateString(),
-                ],
-            );
-
-            $salary->update([
-                'daily_salary' => $validated['daily_salary'] ?? 0,
-            ]);
         });
 
         return redirect()->route('employee.index')->with('success', 'Data karyawan berhasil diperbarui');
     }
 
-    function isValidEmailDomain($email)
+    function isValidEmailDomain( $email)
     {
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return false;
@@ -230,10 +225,10 @@ class EmployeeController extends Controller
     public function destroy(Employee $employee)
     {
         $user = $employee->user;
-        $employee->delete();
+        $employee->delete($employee->id);
 
         if ($user) {
-            $user->delete();
+            $user->delete($user->id);
         }
 
         return redirect()->route('employee.index')->with('success', 'Data karyawan berhasil dihapus');

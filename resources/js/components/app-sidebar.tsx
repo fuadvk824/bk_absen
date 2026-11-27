@@ -11,6 +11,7 @@ import {
     ChartBarStacked,
     Receipt,
     FolderCode,
+    Bell,
 } from 'lucide-react';
 import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
@@ -95,6 +96,13 @@ export function AppSidebar() {
             ],
         },
         {
+            title: 'Notifikasi',
+            icon: Bell,
+            href: '/notification-campaign',
+            roles: ['admin', 'super-admin'],
+        },
+
+        {
             title: 'Payroll',
             icon: Receipt,
             children: [
@@ -115,6 +123,10 @@ export function AppSidebar() {
                 {
                     title: 'Kantor',
                     href: '/office',
+                },
+                {
+                    title: 'Unit Bisnis',
+                    href: '/business-unit',
                 },
                 {
                     title: 'Departemen',
@@ -165,10 +177,10 @@ export function AppSidebar() {
                     title: 'Kategori Lembur',
                     href: '/kategori-lembur',
                 },
-                {
-                    title: 'Kategori Penilaian',
-                    href: '/kategori-penilaian',
-                },
+                // {
+                //     title: 'Kategori Penilaian',
+                //     href: '/kategori-penilaian',
+                // },
             ],
         },
         {
@@ -182,6 +194,10 @@ export function AppSidebar() {
                 {
                     title: 'Broadcast Email',
                     href: '/broadcast',
+                },
+                {
+                    title: 'Att Sync Logs',
+                    href: '/attendance-sync-logs',
                 },
             ],
             roles: ['super-admin'],

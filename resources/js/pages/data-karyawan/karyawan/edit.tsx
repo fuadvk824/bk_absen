@@ -61,7 +61,6 @@ export default function Edit({ user, employee, offices, departments, positions }
         department_id: employee.department_id?.toString() ?? '',
         position_id: employee.position_id?.toString() ?? '',
 
-        daily_salary: employee.daily_salary?.toString() ?? '',
         tanggal_awal_kerja: employee.tanggal_awal_kerja ?? '',
         kontrak_mulai_tanggal: employee.kontrak_mulai_tanggal ?? '',
         kontrak_selesai_tanggal: employee.kontrak_selesai_tanggal ?? '',
@@ -240,18 +239,6 @@ export default function Edit({ user, employee, offices, departments, positions }
                                 </Select>
                             </div>
 
-                            <div className="space-y-1">
-                                <Label>Gaji Harian</Label>
-
-                                <Input
-                                    type="number"
-                                    value={data.daily_salary}
-                                    onChange={(e) => setData('daily_salary', e.target.value)}
-                                    placeholder="Contoh: 110000"
-                                />
-
-                                {errors.daily_salary && <p className="text-sm text-red-500">{errors.daily_salary}</p>}
-                            </div>
 
                             <div className="space-y-1">
                                 <Label>Mulai Kerja</Label>

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Web\EmployeeWorkScheduleResource;
+use App\Models\BusinessUnit;
 use App\Models\Department;
 use App\Models\Employee;
 use App\Models\Office;
@@ -54,11 +55,17 @@ class WorkScheduleController extends Controller
 
         $employees = Employee::query()
             ->select('id', 'name', 'shift_id', 'office_id')
+            ->whereIn('status', ['magang', 'kontrak'])
             ->when($search, function ($q) use ($search) {
                 $q->where('name', 'like', '%' . $search . '%');
             })
             ->when($officeId, function ($q) use ($officeId) {
                 $q->where('office_id', $officeId);
+            })
+            ->when($request->business_unit_id, function ($q) use ($request) {
+                $q->whereHas('office', function ($office) use ($request) {
+                    $office->where('business_unit_id', $request->business_unit_id);
+                });
             })
             ->when($departmentId, function ($q) use ($departmentId) {
                 $q->where('department_id', $departmentId);
@@ -89,6 +96,7 @@ class WorkScheduleController extends Controller
             'filters' => [
                 'search' => $search,
                 'office_id' => $officeId,
+                'business_unit_id' => $request->business_unit_id,
                 'department_id' => $departmentId,
                 'position_id' => $positionId,
                 'month' => (int) $month,
@@ -98,6 +106,10 @@ class WorkScheduleController extends Controller
             'periodDates' => $periodDates,
             'periodLabel' => $periodLabel,
             'offices' => Office::select('id', 'name')->get(),
+            'businessUnits' => BusinessUnit::where('status', 'active')
+                ->select('id', 'name')
+                ->orderBy('name')
+                ->get(),
             'departments' => Department::select('id', 'name')->get(),
             'positions' => Position::select('id', 'name')->get(),
             'shifts' => Shift::select('id', 'name_shift')->get(),
@@ -143,7 +155,7 @@ class WorkScheduleController extends Controller
             'shift_id' => 'nullable|exists:shifts,id',
             'is_off' => 'required|boolean',
         ]);
-        
+
         $date = Carbon::parse($data['date']);
         $today = now()->toDateString();
 
@@ -164,13 +176,20 @@ class WorkScheduleController extends Controller
         $skipped = 0;
 
         foreach ($workScheduleDays as $day) {
+            $scheduleDate = Carbon::parse($day->work_date);
+
             $startPeriod = Carbon::parse($day->workSchedule->start_date);
             $endPeriod = Carbon::parse($day->workSchedule->end_date);
 
             if (
-                $today < $startPeriod->toDateString() ||
-                $today > $endPeriod->toDateString()
+                $scheduleDate->lt($startPeriod) ||
+                $scheduleDate->gt($endPeriod)
             ) {
+                $skipped++;
+                continue;
+            }
+
+            if (now()->toDateString() > $endPeriod->toDateString()) {
                 $skipped++;
                 continue;
             }

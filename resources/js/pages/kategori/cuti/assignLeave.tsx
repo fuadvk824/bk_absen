@@ -37,9 +37,18 @@ export interface Employee {
     office: {
         name: string;
     };
-    masa_kerja: number;
+
+    masa_kerja: string;
     eligible: boolean;
+    quota: number;
+    quota_type: 'prorata' | 'full' | null;
+    eligible_date: string | null;
     already_assigned: boolean;
+}
+
+interface Option {
+    id: number;
+    name: string;
 }
 
 interface Props {
@@ -47,6 +56,8 @@ interface Props {
         id: number;
         leave_name: string;
         max_days: number;
+        masa_bakti: string;
+        reset: string;
     };
 
     employees: {
@@ -54,26 +65,33 @@ interface Props {
         meta: PaginationMeta;
     };
 
-    offices: {
-        id: number;
-        name: string;
-    }[];
+    offices: Option[];
+    businessUnits: Option[];
+
     filters: {
+        month?: number;
+        year?: number;
         office_id?: number;
+        business_unit_id?: number;
         name?: string;
         masa_kerja?: number;
         perPage?: number;
     };
 }
 
-export default function AssignLeave({ leave, employees, offices, filters }: Props) {
+export default function AssignLeave({ leave, employees, offices, businessUnits, filters }: Props) {
     const [selectedIds, setSelectedIds] = useState<number[]>([]);
     const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
 
     const [isRefreshing, setIsRefreshing] = useState(false);
+    const currentYear = new Date().getFullYear();
 
     const [localFilters, setLocalFilters] = useState({
+        year: filters.year ?? currentYear,
+        month: filters.month ?? new Date().getMonth() + 1,
         office_id: filters.office_id ?? undefined,
+        business_unit_id: filters.business_unit_id ?? undefined,
+
         name: filters.name ?? '',
         masa_kerja: filters.masa_kerja ?? undefined,
         perPage: filters.perPage ?? 10,
@@ -123,7 +141,10 @@ export default function AssignLeave({ leave, employees, offices, filters }: Prop
             route('leaveassign.patch', {
                 leave: leave.id,
             }),
+
             {
+                year: localFilters.year,
+                month: localFilters.month,
                 employee_ids: selectedIds,
             },
             {
@@ -141,7 +162,10 @@ export default function AssignLeave({ leave, employees, offices, filters }: Prop
         setIsRefreshing(true);
 
         const defaults = {
+            month: new Date().getMonth() + 1,
+            year: currentYear,
             office_id: undefined,
+            business_unit_id: undefined,
             name: '',
             masa_kerja: undefined,
             perPage: 10,
@@ -183,7 +207,9 @@ export default function AssignLeave({ leave, employees, offices, filters }: Prop
                     <div>
                         <h1 className="text-xl font-semibold">{leave.leave_name}</h1>
 
-                        <p className="text-xs text-muted-foreground">Masa bakti {leave.max_days} bulan ~ Kuota {leave.max_days} hari</p>
+                        <p className="text-xs text-muted-foreground">
+                            Masa bakti {leave.masa_bakti} bulan ~ Kuota {leave.max_days} hari
+                        </p>
                     </div>
 
                     <div className="flex gap-2">
@@ -234,6 +260,64 @@ export default function AssignLeave({ leave, employees, offices, filters }: Prop
                         />
                     </div>
 
+                    {leave.reset === 'bulanan' && (
+                        <div className="space-y-2">
+                            <Label>Bulan Cuti</Label>
+
+                            <Select
+                                value={String(localFilters.month)}
+                                onValueChange={(value) => handleFilterChange('month', Number(value))}
+                                disabled={leave.reset !== 'bulanan'}
+                            >
+                                <SelectTrigger className="w-full">
+                                    <SelectValue placeholder="Pilih bulan" />
+                                </SelectTrigger>
+
+                                <SelectContent>
+                                    {[
+                                        'Januari',
+                                        'Februari',
+                                        'Maret',
+                                        'April',
+                                        'Mei',
+                                        'Juni',
+                                        'Juli',
+                                        'Agustus',
+                                        'September',
+                                        'Oktober',
+                                        'November',
+                                        'Desember',
+                                    ].map((name, index) => (
+                                        <SelectItem key={index + 1} value={String(index + 1)}>
+                                            {name}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    )}
+
+                    <div className="space-y-2">
+                        <Label>Tahun Cuti</Label>
+
+                        <Select
+                            value={String(localFilters.year)}
+                            onValueChange={(value) => handleFilterChange('year', Number(value))}
+                        >
+                            <SelectTrigger className="w-full">
+                                <SelectValue placeholder="Pilih tahun" />
+                            </SelectTrigger>
+
+                            <SelectContent>
+                                {Array.from({ length: 7 }, (_, index) => currentYear - 1 + index).map((year) => (
+                                    <SelectItem key={year} value={String(year)}>
+                                        {year}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+
                     <div className="space-y-1">
                         <Label>Office</Label>
 
@@ -253,6 +337,30 @@ export default function AssignLeave({ leave, employees, offices, filters }: Prop
                                 {offices.map((office) => (
                                     <SelectItem key={office.id} value={office.id.toString()}>
                                         {office.name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div className="space-y-1">
+                        <Label>Unit Bisnis</Label>
+
+                        <Select
+                            value={localFilters.business_unit_id?.toString() ?? 'all'}
+                            onValueChange={(value) =>
+                                handleFilterChange('business_unit_id', value === 'all' ? undefined : Number(value))
+                            }
+                        >
+                            <SelectTrigger className="w-full">
+                                <SelectValue placeholder="Semua Unit Bisnis" />
+                            </SelectTrigger>
+
+                            <SelectContent>
+                                <SelectItem value="all">Semua Unit Bisnis</SelectItem>
+
+                                {businessUnits.map((unit) => (
+                                    <SelectItem key={unit.id} value={unit.id.toString()}>
+                                        {unit.name}
                                     </SelectItem>
                                 ))}
                             </SelectContent>

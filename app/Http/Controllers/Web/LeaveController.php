@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Web\LeaveRequest;
 use App\Http\Resources\Web\LeaveBalanceResource;
 use App\Http\Resources\Web\LeaveResource;
+use App\Models\BusinessUnit;
 use App\Models\LeaveBalance;
 use App\Models\LeaveCategory;
 use App\Models\Office;
@@ -42,19 +43,42 @@ class LeaveController extends Controller
         $search = trim($request->string('search')->toString());
 
         $year = max(2000, min($year, 2100));
+
         $perPage = in_array($perPage, [10, 25, 50, 100, 500], true)
             ? $perPage
             : 10;
+
+        // Kategori bulanan menggunakan bulan 1-12.
+        // Kategori tahunan selalu menggunakan bulan 0.
+        $isMonthly = $leave->reset === 'bulanan';
+
+        $month = $isMonthly
+            ? $request->integer('month', now()->month)
+            : 0;
+
+        $month = max(1, min($month, 12));
+
+        if (!$isMonthly) {
+            $month = 0;
+        }
+
         $officeId = $request->input('office_id');
+
         $balances = LeaveBalance::query()
             ->with([
                 'employee.office',
             ])
             ->where('leave_category_id', $leave->id)
             ->where('year', $year)
+            ->where('month', $month)
             ->when($officeId, function ($query) use ($officeId) {
                 $query->whereHas('employee', function ($employeeQuery) use ($officeId) {
                     $employeeQuery->where('office_id', $officeId);
+                });
+            })
+            ->when($request->filled('business_unit_id'), function ($query) use ($request) {
+                $query->whereHas('employee.office', function ($officeQuery) use ($request) {
+                    $officeQuery->where('business_unit_id', $request->business_unit_id);
                 });
             })
             ->when(
@@ -74,6 +98,7 @@ class LeaveController extends Controller
                 'id' => $leave->id,
                 'leave_code' => $leave->leave_code,
                 'leave_name' => $leave->leave_name,
+                'reset' => $leave->reset,
             ],
             'balances' => LeaveBalanceResource::collection($balances)
                 ->response()
@@ -82,11 +107,18 @@ class LeaveController extends Controller
                 ->select('id', 'office_code', 'name')
                 ->orderBy('name', 'asc')
                 ->get(),
+            'businessUnits' => BusinessUnit::query()
+                ->where('status', 'active')
+                ->select('id', 'name')
+                ->orderBy('name')
+                ->get(),
             'filters' => [
                 'year' => $year,
+                'month' => $month,
                 'perPage' => $perPage,
                 'search' => mb_strlen($search) >= 3 ? $search : '',
                 'office_id' => $officeId,
+                'business_unit_id' => $request->input('business_unit_id'),
             ],
         ]);
     }

@@ -185,7 +185,6 @@ class OffdayRequestController extends Controller
                 ) as request_status_end_dates'
             )
 
-
             ->groupBy([
                 'employees.id',
                 'employees.employee_code',
@@ -408,18 +407,17 @@ class OffdayRequestController extends Controller
             ])
             ->where('status', 'pending')
             ->lockForUpdate()
-            ->get(['id', 'work_schedule_day_id']);
+            ->get([
+                'id',
+                'work_schedule_day_id',
+                'status_end_date',
+            ]);
 
         if ($pendingRequests->isEmpty()) {
             return 0;
         }
 
         $requestIds = $pendingRequests->pluck('id');
-
-        $scheduleDayIds = $pendingRequests
-            ->pluck('work_schedule_day_id')
-            ->unique()
-            ->values();
 
         $updated = OffdayRequest::query()
             ->whereIn('id', $requestIds)
@@ -430,14 +428,39 @@ class OffdayRequestController extends Controller
             ]);
 
         if ($status === 'approved' && $updated > 0) {
-            DB::table('work_schedule_days')
-                ->whereIn('id', $scheduleDayIds)
-                ->update([
-                    'is_off' => true,
-                    'updated_at' => now(),
-                ]);
+
+            $liburDayIds = $pendingRequests
+                ->where('status_end_date', 'libur')
+                ->pluck('work_schedule_day_id')
+                ->unique()
+                ->values();
+
+            $masukDayIds = $pendingRequests
+                ->where('status_end_date', 'masuk')
+                ->pluck('work_schedule_day_id')
+                ->unique()
+                ->values();
+
+            if ($liburDayIds->isNotEmpty()) {
+                DB::table('work_schedule_days')
+                    ->whereIn('id', $liburDayIds)
+                    ->update([
+                        'is_off' => true,
+                        'updated_at' => now(),
+                    ]);
+            }
+
+            if ($masukDayIds->isNotEmpty()) {
+                DB::table('work_schedule_days')
+                    ->whereIn('id', $masukDayIds)
+                    ->update([
+                        'is_off' => false,
+                        'updated_at' => now(),
+                    ]);
+            }
         }
 
         return $updated;
     }
+ 
 }

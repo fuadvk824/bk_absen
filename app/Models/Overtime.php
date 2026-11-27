@@ -51,6 +51,11 @@ class Overtime extends Model
                     $e->where('office_id', $request->office_id);
                 });
             })
+            ->when($request->business_unit_id, function ($q) use ($request) {
+                $q->whereHas('employee.office', function ($office) use ($request) {
+                    $office->where('business_unit_id', $request->business_unit_id);
+                });
+            })
             ->when($request->department_id, function ($q) use ($request) {
                 $q->whereHas('employee', function ($e) use ($request) {
                     $e->where('department_id', $request->department_id);

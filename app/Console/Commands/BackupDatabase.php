@@ -3,61 +3,71 @@
 namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
-use App\Services\GoogleDriveService;
+use Symfony\Component\Process\Process;
 
 class BackupDatabase extends Command
 {
     protected $signature = 'db:backup';
-    protected $description = 'Backup database dan upload ke Google Drive';
+
+    protected $description = 'Backup database MySQL ke folder storage/app/backup';
 
     public function handle()
     {
         $backupDir = storage_path('app/backup');
 
         if (!is_dir($backupDir)) {
-            mkdir($backupDir, 0777, true);
+            mkdir($backupDir, 0755, true);
         }
 
-        $filename = 'backup_' . now()->format('Ymd_His') . '.sql';
+        $filename = 'absen_' . now()->format('Ymd_His') . '.sql';
         $path = $backupDir . DIRECTORY_SEPARATOR . $filename;
 
         $mysqldump = 'C:\\laragon\\bin\\mysql\\mysql-8.0.30-winx64\\bin\\mysqldump.exe';
 
-        $password = env('DB_PASSWORD');
-
-        $passwordOption = $password !== ''
-            ? '-p"' . $password . '"'
-            : '';
-
-        $command = sprintf(
-            '"%s" -h%s -u%s %s %s > "%s"',
-            $mysqldump,
-            env('DB_HOST'),
-            env('DB_USERNAME'),
-            $passwordOption,
-            env('DB_DATABASE'),
-            $path
-        );
-
-        exec($command, $output, $resultCode);
-
-        if ($resultCode !== 0 || !file_exists($path)) {
-            $this->error('Backup database gagal.');
+        if (!file_exists($mysqldump)) {
+            $this->error('File mysqldump.exe tidak ditemukan: ' . $mysqldump);
             return Command::FAILURE;
         }
 
+        $host = config('database.connections.mysql.host');
+        $port = config('database.connections.mysql.port');
+        $username = config('database.connections.mysql.username');
+        $password = config('database.connections.mysql.password');
+        $database = config('database.connections.mysql.database');
+
+        $process = new Process([
+            $mysqldump,
+            '-h', $host,
+            '-P', (string) $port,
+            '-u', $username,
+            $database,
+        ]);
+
+        if ($password !== null && $password !== '') {
+            $process->setEnv([
+                'MYSQL_PWD' => $password,
+            ]);
+        }
+
         try {
+            $process->run();
 
-            $drive = new GoogleDriveService();
-            $drive->upload($path, $filename, 7, 'backup_');
+            if (!$process->isSuccessful()) {
+                $this->error('Backup database gagal.');
+                $this->error($process->getErrorOutput());
 
-            unlink($path);
+                return Command::FAILURE;
+            }
 
-            $this->info('Backup berhasil diupload ke Google Drive.');
+            file_put_contents($path, $process->getOutput());
+
+            $this->info('Backup database berhasil!');
+            $this->info('Lokasi: ' . $path);
+            $this->info('Ukuran: ' . round(filesize($path) / 1024, 2) . ' KB');
 
             return Command::SUCCESS;
-        } catch (\Exception $e) {
 
+        } catch (\Throwable $e) {
             $this->error($e->getMessage());
 
             return Command::FAILURE;

@@ -24,20 +24,20 @@ import { useTableActions } from '@/lib/useTableAction';
 import Form from './form';
 import { columnSalary } from './column-salary';
 
+interface Option {
+    id: number;
+    name: string;
+}
+
 interface Props {
     salaries: {
         data: SalaryList[];
         meta: PaginationMeta;
     };
 
-    employees: {
-        id: number;
-        name: string;
-    }[];
-    offices: {
-        id: number;
-        name: string;
-    }[];
+    employees: Option[];
+    offices: Option[];
+    businessUnits: Option[];
 
     filters: {
         search?: string;
@@ -45,10 +45,11 @@ interface Props {
         min_salary?: number;
         max_salary?: number;
         office_id?: number | string;
+        business_unit_id?: number | string;
     };
 }
 
-export default function Index({ salaries, employees, offices, filters }: Props) {
+export default function Index({ salaries, employees, offices, businessUnits, filters }: Props) {
     const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
     const [isRefreshing, setIsRefreshing] = useState(false);
     const allColumns = ['employee_name', 'daily_salary', 'effective_from'];
@@ -58,6 +59,7 @@ export default function Index({ salaries, employees, offices, filters }: Props) 
         min_salary: filters.min_salary ?? '',
         max_salary: filters.max_salary ?? '',
         office_id: filters.office_id?.toString() ?? '',
+        business_unit_id: filters.business_unit_id?.toString() ?? '',
         perPage: filters.perPage ?? 10,
     });
 
@@ -98,6 +100,7 @@ export default function Index({ salaries, employees, offices, filters }: Props) 
             max_salary: '',
             perPage: 10,
             office_id: '',
+            business_unit_id: '',
         };
 
         setLocalFilters(defaultFilters);
@@ -198,7 +201,35 @@ export default function Index({ salaries, employees, offices, filters }: Props) 
                             </SelectContent>
                         </Select>
                     </div>
+                    <div className="space-y-1">
+                        <Label>Unit Bisnis</Label>
 
+                        <Select
+                            value={localFilters.business_unit_id || 'all'}
+                            onValueChange={(value) =>
+                                handleFilterChange(
+                                    localFilters,
+                                    setLocalFilters,
+                                    'business_unit_id',
+                                    value === 'all' ? '' : value,
+                                )
+                            }
+                        >
+                            <SelectTrigger className="h-8 w-full">
+                                <SelectValue placeholder="Semua Unit Bisnis" />
+                            </SelectTrigger>
+
+                            <SelectContent>
+                                <SelectItem value="all">Semua Unit Bisnis</SelectItem>
+
+                                {businessUnits.map((unit) => (
+                                    <SelectItem key={unit.id} value={String(unit.id)}>
+                                        {unit.name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
                     <div className="space-y-1">
                         <Label>Min Daily Salary</Label>
 

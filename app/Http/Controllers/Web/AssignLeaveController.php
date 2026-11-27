@@ -4,10 +4,12 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Web\AssignLeaveResource;
+use App\Models\BusinessUnit;
 use App\Models\Employee;
 use App\Models\LeaveBalance;
 use App\Models\LeaveCategory;
 use App\Models\Office;
+use App\Services\LeaveQuotaService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -19,9 +21,23 @@ class AssignLeaveController extends Controller
     {
         $perPage = $request->get('perPage', 10);
 
+        $request->validate([
+            'year' => ['sometimes', 'integer', 'between:2000,2100'],
+            'month' => ['sometimes', 'integer', 'between:1,12'],
+        ]);
+
+        $year = $request->integer('year', now()->year);
+        $month = $request->integer('month', now()->month);
+
         $employees = Employee::with('office:id,name')
+            ->whereIn('status', ['magang', 'kontrak'])
             ->when($request->office_id, function ($q) use ($request) {
                 $q->where('office_id', $request->office_id);
+            })
+            ->when($request->filled('business_unit_id'), function ($q) use ($request) {
+                $q->whereHas('office', function ($office) use ($request) {
+                    $office->where('business_unit_id', $request->business_unit_id);
+                });
             })
             ->when($request->name, function ($q) use ($request) {
                 $q->where('name', 'like', "%{$request->name}%");
@@ -47,26 +63,53 @@ class AssignLeaveController extends Controller
                 ->response()
                 ->getData(true),
 
-            'offices' => Office::select('id', 'name')->get(),
+            'offices' => Office::select(['id', 'name'])->get(),
+            'businessUnits' => BusinessUnit::query()
+                ->where('status', 'active')
+                ->select('id', 'name')
+                ->orderBy('name')
+                ->get(),
 
             'filters' => [
+                'year' => $year,
+                'month' => $month,
                 'office_id' => $request->office_id,
+                'business_unit_id' => $request->business_unit_id,
                 'name' => $request->name,
                 'masa_kerja' => $request->masa_kerja,
                 'perPage' => $perPage,
             ],
         ]);
     }
-    public function patch(Request $request, LeaveCategory $leave)
-    {
-        $request->validate([
-            'employee_ids' => ['required', 'array'],
-            'employee_ids.*' => ['exists:employees,id'],
+
+    public function patch(
+        Request $request,
+        LeaveCategory $leave,
+        LeaveQuotaService $quotaService
+    ) {
+        $validated = $request->validate([
+            'year' => ['required', 'integer', 'between:2000,2100'],
+            'month' => ['nullable', 'integer', 'between:1,12'],
+            'employee_ids' => ['required', 'array', 'min:1'],
+            'employee_ids.*' => [
+                'required',
+                'integer',
+                'distinct',
+                'exists:employees,id',
+            ],
         ]);
 
-        $employees = Employee::whereIn(
+        $year = (int) $validated['year'];
+
+        // Tahunan = month 0.
+        // Bulanan = month 1-12.
+        $month = $leave->reset === 'bulanan'
+            ? (int) ($validated['month'] ?? now()->month)
+            : 0;
+
+        $employees = Employee::query()->whereIn(
             'id',
-            $request->employee_ids
+            $validated['employee_ids'],
         )->get();
 
         $assigned = [];
@@ -75,71 +118,78 @@ class AssignLeaveController extends Controller
         DB::transaction(function () use (
             $employees,
             $leave,
+            $year,
+            $month,
+            $quotaService,
             &$assigned,
             &$rejected
         ) {
-
             foreach ($employees as $employee) {
 
-                if (!$employee->tanggal_awal_kerja) {
+                // Hitung kelayakan dan kuota.
+                $result = $quotaService->calculate(
+                    $employee,
+                    $leave,
+                    $year,
+                    $month
+                );
 
-                    $rejected[] =
-                        "{$employee->name} (belum memiliki tanggal awal kerja)";
-
+                if (!$result['eligible']) {
+                    $rejected[] = "{$employee->name} (belum memenuhi masa bakti atau tidak mendapatkan kuota)";
                     continue;
                 }
 
-                $masaKerjaBulan = (int) Carbon::parse(
-                    $employee->tanggal_awal_kerja
-                )->diffInMonths(now());
+                $quota = $result['quota'];
 
-                if ($masaKerjaBulan < $leave->masa_bakti) {
-
-                    $rejected[] =
-                        "{$employee->name} ({$masaKerjaBulan} bulan)";
-
-                    continue;
-                }
-
-                LeaveBalance::updateOrCreate(
+                // Cegah assign ulang pada periode yang sama.
+                $balance = LeaveBalance::firstOrCreate(
                     [
                         'employee_id' => $employee->id,
                         'leave_category_id' => $leave->id,
-                        'year' => now()->year,
+                        'year' => $year,
+                        'month' => $month,
                     ],
                     [
-                        'total_quota' => $leave->max_days,
+                        'total_quota' => $quota,
                         'used_days' => 0,
-                        'remaining_days' => $leave->max_days,
+                        'remaining_days' => $quota,
                     ]
                 );
 
-                $assigned[] = $employee->name;
+                if (!$balance->wasRecentlyCreated) {
+                    $rejected[] = "{$employee->name} (sudah mendapatkan cuti pada periode ini)";
+                    continue;
+                }
+
+                $assigned[] = [
+                    'name' => $employee->name,
+                    'quota' => $quota,
+                    'type' => $result['quota_type'],
+                ];
             }
         });
 
-        $successMessage =
-            count($assigned) .
-            ' karyawan berhasil diassign ke kategori cuti "' .
-            $leave->leave_name .
-            '".';
+        $period = $month > 0
+            ? "bulan {$month} tahun {$year}"
+            : "tahun {$year}";
+
+        $successMessage = count($assigned)
+            . ' karyawan berhasil mendapatkan hak cuti kategori "'
+            . $leave->leave_name
+            . '" periode '
+            . $period
+            . '.';
 
         if (count($rejected) > 0) {
-
             return back()
                 ->with('success', $successMessage)
                 ->with(
                     'error',
-                    'Karyawan yang tidak memenuhi masa bakti (' .
-                        $leave->masa_bakti .
-                        ' bulan): ' .
-                        implode(', ', $rejected)
+                    'Karyawan tidak diproses: '
+                        . implode(', ', $rejected)
                 );
         }
 
-        return back()->with(
-            'success',
-            $successMessage
-        );
+        return back()->with('success', $successMessage);
     }
 }

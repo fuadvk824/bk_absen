@@ -136,7 +136,7 @@ class OvertimeController extends Controller
             'reason' => 'required|string|max:255',
         ]);
 
-        $employee = $request->user()->employees;
+        $employee = $request->user()->employee;
 
         if (!$employee) {
             return response()->json(
