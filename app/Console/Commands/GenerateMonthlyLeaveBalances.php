@@ -61,8 +61,6 @@ class GenerateMonthlyLeaveBalances extends Command
                                 (int) ($leave->masa_bakti ?? 0)
                             );
 
-                            // Bulan saat masa bakti terpenuhi
-                            // langsung memperoleh kuota penuh.
                             if ($tanggalMemenuhiMasaBakti->gt($periodEnd)) {
                                 continue;
                             }

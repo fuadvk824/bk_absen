@@ -43,13 +43,6 @@ class OffdayRequestController extends Controller
             ->day(25)
             ->endOfDay();
 
-
-        // $search = trim((string) $request->input('search', ''));
-        // $status = $request->input('status', '');
-
-        // $officeId = $request->input('office_id', '');
-        // $departmentId = $request->input('department_id', '');
-        // $positionId = $request->input('position_id', '');
         $search = trim((string) $request->input('search', ''));
 
         $status = $request->input('status');
@@ -393,6 +386,7 @@ class OffdayRequestController extends Controller
         );
     }
 
+
     private function updatePendingRequestsForPeriod(
         int $employeeId,
         Carbon $periodStart,
@@ -458,9 +452,34 @@ class OffdayRequestController extends Controller
                         'updated_at' => now(),
                     ]);
             }
+
+            $workSchedules = DB::table('work_schedules')
+                ->where('employee_id', $employeeId)
+                ->where('start_date', '<=', $periodEnd->toDateString())
+                ->where('end_date', '>=', $periodStart->toDateString())
+                ->get(['id']);
+
+            foreach ($workSchedules as $schedule) {
+
+                $totalOffDays = DB::table('work_schedule_days')
+                    ->where('work_schedule_id', $schedule->id)
+                    ->whereBetween('work_date', [
+                        $periodStart->toDateString(),
+                        $periodEnd->toDateString(),
+                    ])
+                    ->where('is_off', true)
+                    ->count();
+
+                DB::table('work_schedules')
+                    ->where('id', $schedule->id)
+                    ->update([
+                        'is_ready' => $totalOffDays >= 4,
+                        'updated_at' => now(),
+                    ]);
+            }
         }
 
         return $updated;
     }
- 
+
 }

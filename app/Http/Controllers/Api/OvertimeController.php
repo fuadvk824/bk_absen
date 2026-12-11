@@ -44,7 +44,6 @@ class OvertimeController extends Controller
         $today = Carbon::today();
         $year = $today->year;
 
-        // Periode 12 pada Januari berarti Desember tahun sebelumnya
         if ($period == 12 && $today->month == 1) {
             $year--;
         }
@@ -85,7 +84,6 @@ class OvertimeController extends Controller
 
                     $totalMinutes = $toMinutes - $fromMinutes;
 
-                    // Melewati tengah malam
                     if ($totalMinutes < 0) {
                         $totalMinutes += 24 * 60;
                     }
@@ -141,7 +139,7 @@ class OvertimeController extends Controller
         if (!$employee) {
             return response()->json(
                 [
-                    'message' => 'Data employee tidak ditemukan',
+                    'message' => 'Data karyawan tidak ditemukan',
                 ],
                 422,
             );

@@ -34,7 +34,6 @@ class MonitoringAbsensiController extends Controller
             $businessUnitId = null;
         }
 
-        // Gunakan tanggal pilihan, default hari ini
         $date = $request->input('date') ?: Carbon::today()->toDateString();
 
         $employees = DB::table('employees as e')

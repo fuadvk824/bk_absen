@@ -14,7 +14,6 @@ return new class extends Migration {
             $table->id();
             $table->foreignId('employee_id')->constrained()->cascadeOnDelete();
             $table->foreignId('shift_id')->nullable()->constrained()->cascadeOnDelete();
-
             
             $table->date('start_date');
             $table->date('end_date');

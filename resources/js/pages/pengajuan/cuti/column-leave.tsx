@@ -1,46 +1,14 @@
 import type { ColumnDef } from '@tanstack/react-table';
-import { Checkbox } from '@/components/ui/checkbox';
 
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogMedia,
-    AlertDialogTitle,
-    AlertDialogTrigger,
-} from '@/components/ui/alert-dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
-import { useState } from 'react';
-import { router } from '@inertiajs/react';
-import { route } from 'ziggy-js';
-import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { CheckCheck, ExternalLink, FileText, MoreHorizontal, X } from 'lucide-react';
+import { CheckCheck, MoreHorizontal, X } from 'lucide-react';
 import { LeaveSubmitList } from '@/types/pengajuan/leavesubmitList';
 
-const updateStatus = (id: number, status: string) => {
-    router.patch(
-        route('leavesubmit.updateStatus', { leavesubmit: id }),
-        { status },
-        {
-            preserveScroll: true,
-            onSuccess: (page) => {
-                const flash = page.props.flash as {
-                    success?: string;
-                    error?: string;
-                };
+type ApprovalStatus = 'approved' | 'rejected';
 
-                if (flash.success) toast.success(flash.success);
-                if (flash.error) toast.error(flash.error);
-            },
-        },
-    );
-};
+type StatusAction = (leave: LeaveSubmitList, status: ApprovalStatus) => void;
 
 const formatDate = (date: string) => {
     const d = new Date(date);
@@ -52,7 +20,7 @@ const formatDate = (date: string) => {
     return `${day}-${month}-${year}`;
 };
 
-export const columnLeave: ColumnDef<LeaveSubmitList>[] = [
+export const columnLeave = (onStatusAction: StatusAction): ColumnDef<LeaveSubmitList>[] => [
     {
         id: 'nomor',
         header: () => <div className="flex w-10! items-center justify-center">No.</div>,
@@ -98,120 +66,50 @@ export const columnLeave: ColumnDef<LeaveSubmitList>[] = [
             return <span className={`rounded-md px-2 py-1 text-xs ${color}`}>{status}</span>;
         },
     },
+    {
+        accessorKey: 'reason_reject',
+        header: 'Alasan Ditolak',
 
+        cell: ({ row }) => <div className="max-w-56 truncate">{row.getValue('reason_reject') ?? '-'}</div>,
+    },
     {
         id: 'actions',
         header: 'Action',
         enableHiding: false,
 
         cell: ({ row }) => {
-            const leavesubmit = row.original;
-            const [open, setOpen] = useState(false);
-
-            const handleUpdate = (status: string) => {
-                updateStatus(leavesubmit.id, status);
-                setOpen(false);
-            };
+            const leave = row.original;
 
             return (
-                <DropdownMenu open={open} onOpenChange={setOpen}>
+                <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="cursor-pointer">
+                        <Button variant="ghost" size="icon">
                             <MoreHorizontal />
                         </Button>
                     </DropdownMenuTrigger>
 
                     <DropdownMenuContent align="end">
                         <DropdownMenuItem
-                            className="cursor-pointer"
-                            disabled={!leavesubmit.file}
-                            onSelect={() => {
-                                setOpen(false);
-
-                                router.get(
-                                    route('leavesubmit.file', {
-                                        leavesubmit: leavesubmit.id,
-                                    }),
-                                );
-                            }}
+                            className="cursor-pointer text-green-600"
+                            disabled={leave.status === 'approved'}
+                            onSelect={() => onStatusAction(leave, 'approved')}
                         >
-                            <FileText className="h-4 w-4" />
-                            Lihat File
-                            <ExternalLink className="ml-auto h-3 w-3" />
+                            <CheckCheck className="mr-2 h-4 w-4" />
+                            Approved
                         </DropdownMenuItem>
 
-                        <AlertDialog>
-                            <AlertDialogTrigger asChild>
-                                <DropdownMenuItem
-                                    className="cursor-pointer text-green-600"
-                                    disabled={leavesubmit.status === 'approved'}
-                                    onSelect={(e) => e.preventDefault()}
-                                >
-                                    <CheckCheck /> Approved
-                                </DropdownMenuItem>
-                            </AlertDialogTrigger>
-
-                            <AlertDialogContent size="sm">
-                                <AlertDialogHeader>
-                                    <AlertDialogMedia>
-                                        <CheckCheck className="text-green-600!" />
-                                    </AlertDialogMedia>
-                                    <AlertDialogTitle>Approve leavesubmit</AlertDialogTitle>
-                                    <AlertDialogDescription>
-                                        Apakah kamu yakin ingin menyetujui pengajuan cuti ini?
-                                    </AlertDialogDescription>
-                                </AlertDialogHeader>
-
-                                <AlertDialogFooter>
-                                    <AlertDialogCancel className="cursor-pointer">Cancel</AlertDialogCancel>
-
-                                    <AlertDialogAction
-                                        className="cursor-pointer bg-green-600! hover:bg-black!"
-                                        onClick={() => handleUpdate('approved')}
-                                    >
-                                        Approve
-                                    </AlertDialogAction>
-                                </AlertDialogFooter>
-                            </AlertDialogContent>
-                        </AlertDialog>
-
-                        <AlertDialog>
-                            <AlertDialogTrigger asChild>
-                                <DropdownMenuItem
-                                    className="cursor-pointer text-red-600"
-                                    disabled={leavesubmit.status === 'rejected'}
-                                    onSelect={(e) => e.preventDefault()}
-                                >
-                                    <X /> Rejected
-                                </DropdownMenuItem>
-                            </AlertDialogTrigger>
-
-                            <AlertDialogContent size="sm">
-                                <AlertDialogHeader>
-                                    <AlertDialogMedia>
-                                        <X className="text-red-600" />
-                                    </AlertDialogMedia>
-                                    <AlertDialogTitle>Reject leavesubmit</AlertDialogTitle>
-                                    <AlertDialogDescription>
-                                        Apakah kamu yakin ingin menolak pengajuan lembur ini?
-                                    </AlertDialogDescription>
-                                </AlertDialogHeader>
-
-                                <AlertDialogFooter>
-                                    <AlertDialogCancel className="cursor-pointer">Cancel</AlertDialogCancel>
-
-                                    <AlertDialogAction
-                                        className="cursor-pointer bg-red-600"
-                                        onClick={() => handleUpdate('rejected')}
-                                    >
-                                        Reject
-                                    </AlertDialogAction>
-                                </AlertDialogFooter>
-                            </AlertDialogContent>
-                        </AlertDialog>
+                        <DropdownMenuItem
+                            className="cursor-pointer text-red-600"
+                            disabled={leave.status === 'rejected'}
+                            onSelect={() => onStatusAction(leave, 'rejected')}
+                        >
+                            <X className="mr-2 h-4 w-4" />
+                            Rejected
+                        </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
             );
         },
     },
+ 
 ];

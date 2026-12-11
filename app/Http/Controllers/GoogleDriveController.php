@@ -36,5 +36,3 @@ class GoogleDriveController extends Controller
         dd($token); 
     }
 }
-//  dd($token); 
-//ini dpt refresh token yg nntinya masukkn ke .env

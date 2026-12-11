@@ -49,6 +49,8 @@ class AttendanceResourcee extends JsonResource
             'longitude_checkout' => $this->longitude_checkout,
             'distance_checkout' => $this->distance_checkout,
 
+            'device' => $this->device,
+
             'office' => [
                 'id' => $this->employee?->office?->id,
                 'name' => $this->employee?->office?->name,

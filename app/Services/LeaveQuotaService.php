@@ -27,12 +27,10 @@ class LeaveQuotaService
             ];
         }
 
-        // Tanggal ketika masa bakti terpenuhi.
         $masaBaktiTerpenuhi = Carbon::parse(
             $employee->tanggal_awal_kerja
         )->addMonthsNoOverflow($masaBakti);
 
-        // Hak cuti dimulai pada bulan berikutnya.
         $eligibleDate = $masaBaktiTerpenuhi
             ->startOfMonth()
             ->addMonth()
@@ -40,12 +38,9 @@ class LeaveQuotaService
 
         $eligibleYear = $eligibleDate->year;
 
-        /*
-         * CUTI TAHUNAN
-         */
+       
         if ($leave->reset === 'tahunan') {
 
-            // Belum memasuki tahun pertama berhak cuti.
             if ($year < $eligibleYear) {
                 return [
                     'eligible' => false,
@@ -56,10 +51,8 @@ class LeaveQuotaService
                 ];
             }
 
-            // Tahun pertama: prorata.
             if ($year === $eligibleYear) {
 
-                // Bulan mulai berhak dihitung.
                 $months = 13 - $eligibleDate->month;
 
                 $quota = (int) floor(
@@ -75,7 +68,6 @@ class LeaveQuotaService
                 ];
             }
 
-            // Tahun berikutnya: kuota penuh.
             return [
                 'eligible' => $maxDays > 0,
                 'quota' => $maxDays,
@@ -85,10 +77,6 @@ class LeaveQuotaService
             ];
         }
 
-        /*
-         * CUTI BULANAN
-         * Bulan terpenuhi masa bakti mendapat kuota penuh.
-         */
         if ($leave->reset === 'bulanan') {
 
             $periodEnd = Carbon::create($year, $month, 1)

@@ -101,8 +101,6 @@ class AssignLeaveController extends Controller
 
         $year = (int) $validated['year'];
 
-        // Tahunan = month 0.
-        // Bulanan = month 1-12.
         $month = $leave->reset === 'bulanan'
             ? (int) ($validated['month'] ?? now()->month)
             : 0;
@@ -126,7 +124,6 @@ class AssignLeaveController extends Controller
         ) {
             foreach ($employees as $employee) {
 
-                // Hitung kelayakan dan kuota.
                 $result = $quotaService->calculate(
                     $employee,
                     $leave,
@@ -141,7 +138,6 @@ class AssignLeaveController extends Controller
 
                 $quota = $result['quota'];
 
-                // Cegah assign ulang pada periode yang sama.
                 $balance = LeaveBalance::firstOrCreate(
                     [
                         'employee_id' => $employee->id,

@@ -1,6 +1,6 @@
 import { Head, router } from '@inertiajs/react';
 import type { VisibilityState } from '@tanstack/react-table';
-import { useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { route } from 'ziggy-js';
 
 import { DataTable } from '@/components/table/datatable';
@@ -22,6 +22,21 @@ import { CalendarIcon, FileSpreadsheet, RefreshCw } from 'lucide-react';
 import { format } from 'date-fns';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+
+import { Textarea } from '@/components/ui/textarea';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogMedia,
+    AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { CheckCheck, X } from 'lucide-react';
+import { toast } from 'sonner';
 
 interface Option {
     id: number;
@@ -52,8 +67,15 @@ interface Props {
 export default function Index({ leaves, filters, offices, businessUnits, leaveCategories }: Props) {
     const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
     const [isRefreshing, setIsRefreshing] = useState(false);
-
     const allColumns = ['employee_name', 'leave_category', 'start_date', 'end_date', 'total_days', 'file', 'status'];
+
+    type ApprovalStatus = 'approved' | 'rejected';
+
+    const [dialogOpen, setDialogOpen] = useState(false);
+    const [selectedLeave, setSelectedLeave] = useState<LeaveSubmitList | null>(null);
+    const [pendingStatus, setPendingStatus] = useState<ApprovalStatus | null>(null);
+    const [reasonReject, setReasonReject] = useState('');
+    const [processing, setProcessing] = useState(false);
 
     const [localFilters, setLocalFilters] = useState({
         search: filters.search ?? '',
@@ -115,6 +137,64 @@ export default function Index({ leaves, filters, offices, businessUnits, leaveCa
             {
                 replace: true,
                 onFinish: () => setIsRefreshing(false),
+            },
+        );
+    };
+
+    const handleStatusAction = useCallback((leave: LeaveSubmitList, status: ApprovalStatus) => {
+        setSelectedLeave(leave);
+        setPendingStatus(status);
+        setReasonReject('');
+        setDialogOpen(true);
+    }, []);
+
+    const columns = useMemo(() => columnLeave(handleStatusAction), [handleStatusAction]);
+
+    const submitStatus = () => {
+        if (!selectedLeave || !pendingStatus) return;
+
+        if (pendingStatus === 'rejected' && !reasonReject.trim()) {
+            toast.error('Alasan penolakan wajib diisi');
+            return;
+        }
+
+        setProcessing(true);
+
+        router.patch(
+            route('leavesubmit.updateStatus', {
+                leavesubmit: selectedLeave.id,
+            }),
+            {
+                status: pendingStatus,
+                reason_reject: pendingStatus === 'rejected' ? reasonReject.trim() : null,
+            },
+            {
+                preserveScroll: true,
+
+                onSuccess: (page) => {
+                    const flash = page.props.flash as {
+                        success?: string;
+                        error?: string;
+                    };
+
+                    if (flash.success) {
+                        toast.success(flash.success);
+                        setDialogOpen(false);
+                        setSelectedLeave(null);
+                    }
+
+                    if (flash.error) {
+                        toast.error(flash.error);
+                    }
+                },
+
+                onError: () => {
+                    toast.error('Gagal memperbarui status pengajuan cuti');
+                },
+
+                onFinish: () => {
+                    setProcessing(false);
+                },
             },
         );
     };
@@ -304,7 +384,7 @@ export default function Index({ leaves, filters, offices, businessUnits, leaveCa
                 </div>
 
                 <DataTable<LeaveSubmitList>
-                    columns={columnLeave}
+                    columns={columns}
                     data={leaves.data}
                     meta={leaves.meta}
                     columnVisibility={columnVisibility}
@@ -312,6 +392,73 @@ export default function Index({ leaves, filters, offices, businessUnits, leaveCa
                     perPage={localFilters.perPage}
                     onPerPageChange={(value) => handleFilterChange(localFilters, setLocalFilters, 'perPage', value)}
                 />
+
+                <AlertDialog
+                    open={dialogOpen}
+                    onOpenChange={(open) => {
+                        if (!processing) {
+                            setDialogOpen(open);
+                        }
+                    }}
+                >
+                    <AlertDialogContent size="sm">
+                        <AlertDialogHeader className="items-center text-center">
+                            <AlertDialogMedia>
+                                {pendingStatus === 'approved' ? (
+                                    <CheckCheck className="text-green-600" />
+                                ) : (
+                                    <X className="text-red-600" />
+                                )}
+                            </AlertDialogMedia>
+
+                            <AlertDialogTitle>
+                                {pendingStatus === 'approved' ? 'Approve Pengajuan Cuti' : 'Reject Pengajuan Cuti'}
+                            </AlertDialogTitle>
+
+                            <AlertDialogDescription>
+                                {pendingStatus === 'approved'
+                                    ? 'Apakah kamu yakin ingin menyetujui pengajuan cuti ini?'
+                                    : 'Masukkan alasan penolakan pengajuan cuti ini.'}
+                            </AlertDialogDescription>
+                        </AlertDialogHeader>
+
+                        {pendingStatus === 'rejected' && (
+                            <div className="space-y-2">
+                                <Label htmlFor="reason_reject">Alasan Penolakan</Label>
+
+                                <Textarea
+                                    id="reason_reject"
+                                    placeholder="Tuliskan alasan penolakan..."
+                                    value={reasonReject}
+                                    onChange={(e) => setReasonReject(e.target.value)}
+                                    rows={4}
+                                    disabled={processing}
+                                />
+                            </div>
+                        )}
+
+                        <AlertDialogFooter className="sm:justify-center">
+                            <AlertDialogCancel disabled={processing} className="cursor-pointer">
+                                Cancel
+                            </AlertDialogCancel>
+
+                            <AlertDialogAction
+                                className={
+                                    pendingStatus === 'approved'
+                                        ? 'cursor-pointer bg-green-600! hover:bg-green-700!'
+                                        : 'cursor-pointer bg-red-600! hover:bg-red-700!'
+                                }
+                                disabled={processing || (pendingStatus === 'rejected' && !reasonReject.trim())}
+                                onClick={(e) => {
+                                    e.preventDefault();
+                                    submitStatus();
+                                }}
+                            >
+                                {processing ? 'Processing...' : pendingStatus === 'approved' ? 'Approve' : 'Reject'}
+                            </AlertDialogAction>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
             </div>
         </AppLayout>
     );

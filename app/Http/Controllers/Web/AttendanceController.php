@@ -104,7 +104,6 @@ class AttendanceController extends Controller
             ]);
         }
 
-        // Cegah attendance ganda untuk karyawan dan tanggal yang sama.
         $exists = Attendance::where(
             'employee_id',
             $employee->id
@@ -116,7 +115,6 @@ class AttendanceController extends Controller
             ]);
         }
 
-        // Hitung jarak antara titik check-in dan koordinat kantor.
         $earthRadius = 6371000;
 
         $lat1 = deg2rad((float) $office->latitude);
@@ -168,7 +166,6 @@ class AttendanceController extends Controller
             &$status,
             &$statusCheckin
         ) {
-            // Ambil jadwal shift sesuai hari yang dipilih.
             $dayOfWeek = strtolower(
                 Carbon::parse($validated['tanggal'])
                     ->locale('id')

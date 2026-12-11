@@ -49,7 +49,6 @@ export default function Form({ close, initialData }: Props) {
         e.preventDefault();
 
         const options = {
-            // onSuccess: () => close(),
             onSuccess: (page: any) => {
                 handleToast(page);
                 close();

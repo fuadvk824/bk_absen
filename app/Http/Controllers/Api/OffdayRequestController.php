@@ -15,7 +15,6 @@ use Illuminate\Validation\Rule;
 
 class OffdayRequestController extends Controller
 {
-
     public function schedule(Request $request): JsonResponse
     {
         $user = $request->user();
@@ -33,7 +32,6 @@ class OffdayRequestController extends Controller
 
         $now = now();
 
-        // Periode jadwal mengikuti siklus pengajuan tanggal 21-24.
         $periodBase = $now->copy()->startOfMonth();
 
         if ($now->day < 21) {
@@ -320,7 +318,6 @@ class OffdayRequestController extends Controller
         ]);
     }
 
-
     public function store(Request $request): JsonResponse
     {
         $user = $request->user();
@@ -334,7 +331,6 @@ class OffdayRequestController extends Controller
         }
         $now = now();
 
-        // Hanya boleh mengajukan tanggal 21-24.
         if ($now->day < 21 || $now->day > 24) {
             return response()->json([
                 'success' => false,
@@ -342,7 +338,6 @@ class OffdayRequestController extends Controller
             ], 422);
         }
 
-        // Tentukan periode jadwal yang boleh diajukan.
         $periodBase = $now->copy()->startOfMonth();
 
         if ($now->day < 21) {

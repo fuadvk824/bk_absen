@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Web;
 
+use App\Enums\NotificationCategory;
+use App\Enums\NotificationPriority;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Web\LeaveSubmitResource;
 use App\Models\BusinessUnit;
@@ -9,6 +11,7 @@ use App\Models\Leave;
 use App\Models\LeaveBalance;
 use App\Models\LeaveCategory;
 use App\Models\Office;
+use App\Services\NotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -49,7 +52,6 @@ class LeaveSubmitController extends Controller
             'File pengajuan cuti tidak ditemukan.'
         );
 
-        // Mendukung URL lengkap yang saat ini tersimpan di database.
         $path = parse_url($leavesubmit->file, PHP_URL_PATH);
 
         $prefix = '/storage/';
@@ -82,6 +84,11 @@ class LeaveSubmitController extends Controller
     {
         $request->validate([
             'status' => 'required|in:approved,rejected',
+            'reason_reject' => [
+                'required_if:status,rejected',
+                'nullable',
+                'string',
+            ],
         ]);
 
         DB::transaction(function () use ($request, $leavesubmit) {
@@ -120,7 +127,28 @@ class LeaveSubmitController extends Controller
 
             $leavesubmit->update([
                 'status' => $newStatus,
+                'reason_reject' => $newStatus === 'rejected'
+                    ? $request->reason_reject
+                    : null,
             ]);
+
+            $employee = $leavesubmit->employee;
+
+            if ($employee) {
+                $approved = $newStatus === 'approved';
+
+                NotificationService::sendToEmployee(
+                    employee: $employee,
+                    title: $approved
+                        ? 'Pengajuan Cuti Disetujui'
+                        : 'Pengajuan Cuti Ditolak',
+                    message: $approved
+                        ? 'Pengajuan cuti Anda telah disetujui.'
+                        : ($leavesubmit->reason_reject ?: 'Mohon maaf, pengajuan cuti Anda telah ditolak.'),
+                    category:  NotificationCategory::LEAVE,
+                    priority: NotificationPriority::NORMAL,
+                );
+            }
         });
 
         return back()->with(

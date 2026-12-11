@@ -34,7 +34,7 @@ class OvertimeSheet implements
         return substr(
             $overtime?->employee?->name ?? 'Karyawan',
             0,
-            31 // batas sheet excel
+            31  
         );
     }
 

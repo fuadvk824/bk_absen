@@ -1,29 +1,12 @@
-
 import type { PaginationMeta } from '@/types/pagination';
 
-export type NotificationCategory =
-    | 'announcement'
-    | 'warning'
-    | 'system'
-    | 'reminder';
+export type NotificationCategory = 'announcement' | 'leave' | 'payroll' | 'overtime' | 'offday' | 'sp';
 
-export type NotificationPriority =
-    | 'low'
-    | 'normal'
-    | 'high'
-    | 'urgent';
+export type NotificationPriority = 'low' | 'normal' | 'high' | 'urgent';
 
-export type NotificationStatus =
-    | 'draft'
-    | 'scheduled'
-    | 'sent'
-    | 'failed'
-    | 'cancelled';
+export type NotificationStatus = 'draft' | 'scheduled' | 'sent' | 'failed' | 'cancelled';
 
-export type NotificationTargetType =
-    | 'all'
-    | 'office'
-    | 'employee';
+export type NotificationTargetType = 'all' | 'office' | 'employee';
 
 export interface NotificationCreator {
     id: number;

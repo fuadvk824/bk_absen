@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers\Web;
 
+use App\Enums\NotificationCategory;
+use App\Enums\NotificationPriority;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Web\LetterResource;
 use App\Models\Employee;
 use App\Models\Letter;
+use App\Services\NotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -116,7 +119,6 @@ class LetterController extends Controller
                 $validated['employee_id']
             );
 
-            // Hapus kedua PDF lama
             $this->deletePdf($letter->pdf_path);
             $this->deletePdf($letter->pdf_read_path);
 
@@ -129,7 +131,6 @@ class LetterController extends Controller
                 'tanggal_surat' => $validated['tanggal_surat'],
                 'alasan_surat' => $validated['alasan_surat'],
 
-                // PDF harus dibuat ulang setelah surat diedit
                 'pdf_path' => null,
                 'pdf_read_path' => null,
                 'sent_at' => null,
@@ -147,10 +148,7 @@ class LetterController extends Controller
 
     public function destroy(Letter $letter)
     {
-        // Hapus PDF biasa
         $this->deletePdf($letter->pdf_path);
-
-        // Hapus PDF versi sudah dibaca
         $this->deletePdf($letter->pdf_read_path);
 
         $letter->delete();
@@ -162,61 +160,6 @@ class LetterController extends Controller
                 'Data surat berhasil dihapus.'
             );
     }
-
-    // public function send(Request $request, Letter $letter)
-    // {
-    //     $request->validate([
-    //         'pdf' => ['required', 'file', 'mimes:pdf', 'max:10240'],
-    //         'pdf_read' => ['required', 'file', 'mimes:pdf', 'max:10240'],
-    //     ]);
-
-    //     DB::transaction(function () use ($request, $letter) {
-    //         $directory = public_path('surat');
-
-    //         if (!File::exists($directory)) {
-    //             File::makeDirectory($directory, 0755, true);
-    //         }
-
-    //         $this->deletePdf($letter->pdf_path);
-    //         $this->deletePdf($letter->pdf_read_path);
-
-    //         $employeeCode = $letter->employee?->employee_code ?? 'unknown';
-
-    //         $nomorSurat = str_replace(
-    //             '/',
-    //             '_',
-    //             $letter->nomor_surat
-    //         );
-
-    //         $fileName = $nomorSurat . '-' . $employeeCode . '.pdf';
-    //         $readFileName = $nomorSurat . '-' . $employeeCode . '-read.pdf';
-
-    //         $request->file('pdf')->move(
-    //             $directory,
-    //             $fileName
-    //         );
-
-    //         $request->file('pdf_read')->move(
-    //             $directory,
-    //             $readFileName
-    //         );
-
-    //         $letter->update([
-    //             'pdf_path' => 'surat/' . $fileName,
-    //             'pdf_read_path' => 'surat/' . $readFileName,
-    //             'sent_at' => now(),
-    //             'read_at' => null,
-    //         ]);
-    //     });
-
-    //     return redirect()
-    //         ->route('letter.index')
-    //         ->with(
-    //             'success',
-    //             'Surat berhasil dikirim dan PDF berhasil disimpan.'
-    //         );
-    // }
-
 
     public function send(Request $request, Letter $letter)
     {
@@ -234,19 +177,15 @@ class LetterController extends Controller
         $newFiles = [];
 
         try {
-            // Buat nama baru agar tidak menimpa file lama.
             $pdfName = 'surat_' . $letter->id . '_' . uniqid() . '.pdf';
             $pdfReadName = 'surat_read_' . $letter->id . '_' . uniqid() . '.pdf';
 
-            // Simpan PDF biasa.
             $request->file('pdf')->move($directory, $pdfName);
             $newFiles[] = $directory . DIRECTORY_SEPARATOR . $pdfName;
 
-            // Simpan PDF versi sudah dibaca/dicentang.
             $request->file('pdf_read')->move($directory, $pdfReadName);
             $newFiles[] = $directory . DIRECTORY_SEPARATOR . $pdfReadName;
 
-            // Update database setelah kedua file berhasil disimpan.
             DB::transaction(function () use ($letter, $pdfName, $pdfReadName) {
                 $letter->update([
                     'pdf_path' => 'surat/' . $pdfName,
@@ -254,9 +193,26 @@ class LetterController extends Controller
                     'sent_at' => now(),
                     'read_at' => null,
                 ]);
+                $employee = $letter->employee;
+
+                $namaSurat = match ($letter->jenis_surat) {
+                    'SP1' => 'Surat Peringatan 1',
+                    'SP2' => 'Surat Peringatan 2',
+                    'SP3' => 'Surat Peringatan 3',
+                    default => $letter->jenis_surat,
+                };
+             
+                if ($employee) {
+                    NotificationService::sendToEmployee(
+                        employee: $employee,
+                        title: 'Surat Peringatan',
+                        message: 'Anda telah menerima ' . $namaSurat . '. Silakan buka menu surat untuk membaca detailnya.',
+                        category: NotificationCategory::SP,
+                        priority: NotificationPriority::HIGH,
+                    );
+                }
             });
 
-            // Hapus file lama hanya setelah database berhasil diperbarui.
             foreach ([$oldPdfPath, $oldPdfReadPath] as $oldPath) {
                 if (!$oldPath) {
                     continue;
@@ -264,7 +220,6 @@ class LetterController extends Controller
 
                 $oldFile = public_path($oldPath);
 
-                // Jangan hapus jika path lama sama dengan file baru.
                 if (
                     File::exists($oldFile) &&
                     !in_array($oldFile, $newFiles, true)
@@ -275,24 +230,17 @@ class LetterController extends Controller
 
             return back()->with('success', 'PDF surat berhasil diperbarui.');
         } catch (\Throwable $e) {
-            // Jika gagal, bersihkan file baru yang sempat tersimpan.
             foreach ($newFiles as $newFile) {
                 if (File::exists($newFile)) {
                     File::delete($newFile);
                 }
             }
 
-            logger('Gagal memperbarui PDF surat', [
-                'letter_id' => $letter->id,
-                'error' => $e->getMessage(),
-            ]);
-
             return back()->withErrors([
                 'pdf' => 'Gagal menyimpan PDF. Silakan periksa log Laravel.',
             ]);
         }
     }
-
 
     public function pdf(Letter $letter)
     {
@@ -307,33 +255,6 @@ class LetterController extends Controller
             ],
         ]);
     }
-
-    // public function pdf(Letter $letter)
-    // {
-    //     $letter->load([
-    //         'employee:id,employee_code,position_id,office_id',
-    //         'employee.position:id,name',
-    //         'employee.office:id,name',
-    //     ]);
-
-    //     return Inertia::render('data-karyawan/letter/pdf', [
-    //         'letter' => [
-    //             'id' => $letter->id,
-    //             'employee_id' => $letter->employee_id,
-    //             'employee_code' => $letter->employee?->employee_code,
-    //             'name' => $letter->name,
-    //             'jabatan' => $letter->employee?->position?->name,
-    //             'nomor_surat' => $letter->nomor_surat,
-    //             'jenis_surat' => $letter->jenis_surat,
-    //             'tanggal_surat' => $letter->tanggal_surat
-    //                 ?->locale('id')
-    //                 ->translatedFormat('d F Y'),
-    //             'alasan_surat' => $letter->alasan_surat,
-    //             'name_office' => $letter->employee?->office?->name,
-    //             'read_at' => $letter->read_at?->toISOString(),
-    //         ],
-    //     ]);
-    // }
 
     private function deletePdf(?string $path): void
     {

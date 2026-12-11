@@ -90,7 +90,7 @@ export default function AssignEmployees({ shift, employees, offices, businessUni
             route('assign.edit', { shift: shift.id }),
             {
                 ...updated,
-                page: 1, // reset
+                page: 1, 
             },
             {
                 preserveScroll: true,

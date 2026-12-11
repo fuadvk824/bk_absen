@@ -261,7 +261,6 @@ Route::middleware(['auth', 'verified', 'role:super-admin|admin'])->group(functio
             Route::patch('/', 'patch')->name('patch');
         });
 
-
     Route::prefix('business-unit')
         ->name('business-unit.')
         ->group(function () {

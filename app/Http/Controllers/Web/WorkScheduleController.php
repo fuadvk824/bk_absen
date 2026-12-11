@@ -129,10 +129,7 @@ class WorkScheduleController extends Controller
         }
 
         $now = now();
-        // $currentStart = Carbon::create($now->year, $now->month, 26)->subMonth();
-        // $currentEnd = $currentStart->copy()->addMonth()->day(25);
-
-        // if ($startPeriod->ne($currentStart) || $endPeriod->ne($currentEnd)) 
+       
         if ($now->toDateString() > $endPeriod->toDateString()) {
             return redirect()->back()->with('error', 'Tidak bisa mengubah periode yang sudah lewat.');
         }

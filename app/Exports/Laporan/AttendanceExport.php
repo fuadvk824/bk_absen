@@ -150,11 +150,7 @@ class AttendanceExport implements FromArray, WithEvents
 
             $row[] = ['REKAP LAPORAN ABSENSI'];
 
-            // $periode =
-            //     ($this->request->start_date ?? '-') .
-            //     ' s/d ' .
-            //     ($this->request->end_date ?? '-');
-             $startDate = $this->request->start_date
+            $startDate = $this->request->start_date
                 ? Carbon::parse($this->request->start_date)->format('d-m-Y')
                 : '-';
 

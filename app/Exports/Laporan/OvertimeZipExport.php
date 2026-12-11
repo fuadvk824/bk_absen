@@ -22,7 +22,6 @@ class OvertimeZipExport
     {
         $tempDir = storage_path('app/private/temp');
 
-        // pastikan folder ada
         if (!File::exists($tempDir)) {
             File::makeDirectory($tempDir, 0755, true);
         }
@@ -57,14 +56,12 @@ class OvertimeZipExport
 
             $employeeName = $items->first()->employee->name;
 
-            // sanitize nama file
             $safeName = preg_replace('/[\/\\\\:*?"<>|]/', '_', $employeeName);
 
             $excelName = "{$safeName}.xlsx";
 
             $relativePath = "temp/{$excelName}";
 
-            // generate excel ke storage (disk = local => app/private)
             Excel::store(
                 new OvertimeEmployeeExport($employeeId, $this->request),
                 $relativePath,
@@ -73,7 +70,6 @@ class OvertimeZipExport
             clearstatcache(true);
             sleep(1);
 
-            // pastikan file benar-benar ada
             if (!Storage::disk('local')->exists($relativePath)) {
                 throw new \Exception("File Excel tidak ditemukan: {$relativePath}");
             }
@@ -84,7 +80,6 @@ class OvertimeZipExport
                 throw new \Exception("File Excel rusak/kosong: {$fullPath}");
             }
 
-            // masukkan ke zip
             $zip->addFile($fullPath, $excelName);
         }
 

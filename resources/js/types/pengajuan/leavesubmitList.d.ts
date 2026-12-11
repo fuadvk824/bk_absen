@@ -9,5 +9,6 @@ export interface LeaveSubmitList {
     end_date: string;
     total_days: number;
     reason: string;
+     reason_reject?: string | null;
     status: 'pending' | 'approved' | 'rejected';
 }

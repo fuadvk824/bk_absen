@@ -23,6 +23,7 @@ class OvertimeResource extends JsonResource
             'time_to' => $this->time_to->format('H:i'),
 
             'reason' => $this->reason,
+            'reason_reject' => $this->reason_reject,
             'status' => $this->status,
             'created_at' => $this->created_at?->format('d-m-Y H:i:s'),
         ];

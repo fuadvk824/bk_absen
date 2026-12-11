@@ -28,7 +28,6 @@ class OvertimeExportResource extends JsonResource
             'time_from' => Carbon::parse($this->time_from)->format('H:i'),
             'time_to' => Carbon::parse($this->time_to)->format('H:i'),
 
-            // 'hours' => floor($minutes / 60),
             'hours' => floor($minutes / 60) . ' jam ' . ($minutes % 60) . ' menit',
             'minutes' => $minutes,
 

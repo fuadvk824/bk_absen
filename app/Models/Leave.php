@@ -22,6 +22,7 @@ class Leave extends Model
         'total_days',
         'file',
         'reason',
+        'reason_reject',
         'status',
     ];
 
@@ -69,11 +70,9 @@ class Leave extends Model
                     $request->end_date,
                 ]);
             })
-            // Jika hanya tanggal awal yang dipilih
             ->when($request->start_date && !$request->end_date, function ($query) use ($request) {
                 $query->whereDate('start_date', '>=', $request->start_date);
             })
-            // Jika hanya tanggal akhir yang dipilih
             ->when(!$request->start_date && $request->end_date, function ($query) use ($request) {
                 $query->whereDate('start_date', '<=', $request->end_date);
             });

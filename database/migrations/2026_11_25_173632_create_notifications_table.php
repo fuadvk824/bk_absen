@@ -21,7 +21,6 @@ return new class extends Migration
 
             $table->timestamp('read_at')->nullable();
             $table->timestamps();
-
            
             $table->unique(['campaign_id', 'employee_id']);
             $table->index(['employee_id', 'read_at']);

@@ -340,7 +340,6 @@ export default function Index({
 
                 <DataTable<WorkSchedule>
                     columns={columns}
-                    // data={employeesOptimized}
                     data={employeesWithBulk}
                     meta={employees.meta}
                     columnVisibility={columnVisibility}

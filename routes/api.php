@@ -1,4 +1,3 @@
-
 <?php
 
 use App\Http\Controllers\Api\AttendanceSyncLogController;
@@ -11,12 +10,23 @@ use App\Http\Controllers\Api\OffdayRequestController;
 use App\Http\Controllers\Api\OvertimeController;
 use App\Http\Controllers\Api\WorkScheduleController;
 use App\Models\AppVersion;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/health', function () {
-    return response()->json([
-        'status' => 'ok',
-    ]);
+    try {
+        DB::select('SELECT 1');
+
+        return response()->json([
+            'status' => 'ok',
+            'database' => 'connected',
+        ]);
+    } catch (\Throwable $e) {
+        return response()->json([
+            'status' => 'error',
+            'database' => 'disconnected',
+        ], 503);
+    }
 });
 
 Route::get('/app-version', function () {
@@ -29,6 +39,7 @@ Route::get('/app-version', function () {
         'message'      => $version->message,
     ]);
 });
+
 Route::post('/login', [AuthController::class, 'login']);
 
 Route::middleware('auth:sanctum')->group(function () {
@@ -55,7 +66,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/offday/schedule', [OffdayRequestController::class, 'schedule']);
     Route::post('/offday/requests', [OffdayRequestController::class, 'store']);
     Route::delete('/offday/requests/{id}', [OffdayRequestController::class, 'destroy']);
-
+    
     Route::prefix('notifications')->group(function () {
         Route::get('/', [NotificationController::class, 'index']);
         Route::get('/unread-count', [NotificationController::class, 'unreadCount']);

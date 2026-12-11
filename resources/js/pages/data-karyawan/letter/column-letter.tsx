@@ -6,7 +6,6 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
@@ -155,71 +154,8 @@ const SendLetterButton = ({ letter }: { letter: Letter }) => {
     );
 };
 
-// const SendLetterButton = ({ letter }: { letter: Letter }) => {
-//     const [loading, setLoading] = useState(false);
-
-//     const handleSend = async () => {
-//         if (loading) {
-//             return;
-//         }
-
-//         setLoading(true);
-
-//         try {
-//             const [{ pdf }, { LetterDocument }] = await Promise.all([
-//                 import('@react-pdf/renderer'),
-//                 import('./letter-document'),
-//             ]);
-
-//             const [unreadBlob, readBlob] = await Promise.all([
-//                 pdf(<LetterDocument letter={letter} isRead={false} />).toBlob(),
-
-//                 pdf(<LetterDocument letter={letter} isRead={true} />).toBlob(),
-//             ]);
-//             const formData = new FormData();
-//             const nomorSurat = letter.nomor_surat.replace(/\//g, '_');
-
-//             formData.append('pdf', unreadBlob, `${nomorSurat}-${letter.employee_code}.pdf`);
-//             formData.append('pdf_read', readBlob, `${nomorSurat}-${letter.employee_code}-read.pdf`);
-
-//             router.post(
-//                 route('letter.send', {
-//                     letter: letter.id,
-//                 }),
-//                 formData,
-//                 {
-//                     forceFormData: true,
-//                     preserveScroll: true,
-//                     onSuccess: handleToast,
-
-//                     onError: () => {
-//                         toast.error('Gagal mengirim surat.');
-//                     },
-
-//                     onFinish: () => {
-//                         setLoading(false);
-//                     },
-//                 },
-//             );
-//         } catch (error) {
-//             toast.error('Gagal membuat PDF.');
-
-//             setLoading(false);
-//         }
-//     };
-
-//     return (
-//         <Button variant="outline" size="sm" className="cursor-pointer" onClick={handleSend} disabled={loading}>
-//             <Mail className="mr-2 h-4 w-4" />
-
-//             {loading ? 'Mengirim...' : letter.pdf_path ? 'Kirim Ulang' : 'Kirim'}
-//         </Button>
-//     );
-// };
-
 const ActionCell = ({ letter, onEdit }: { letter: Letter; onEdit: (letter: Letter) => void }) => {
     const [dropdownOpen, setDropdownOpen] = useState(false);
-
     const [deleteOpen, setDeleteOpen] = useState(false);
 
     const handleViewPdf = () => {
@@ -231,11 +167,6 @@ const ActionCell = ({ letter, onEdit }: { letter: Letter; onEdit: (letter: Lette
     };
 
     const handleEdit = () => {
-        /*
-         * Tutup dropdown dahulu.
-         *
-         * Setelah itu parent membuka dialog.
-         */
         setDropdownOpen(false);
 
         onEdit(letter);
@@ -271,10 +202,6 @@ const ActionCell = ({ letter, onEdit }: { letter: Letter; onEdit: (letter: Lette
                         onSelect={() => {
                             setDropdownOpen(false);
 
-                            /*
-                             * Buka AlertDialog
-                             * setelah dropdown ditutup.
-                             */
                             requestAnimationFrame(() => {
                                 setDeleteOpen(true);
                             });
@@ -287,14 +214,6 @@ const ActionCell = ({ letter, onEdit }: { letter: Letter; onEdit: (letter: Lette
                 </DropdownMenuContent>
             </DropdownMenu>
 
-            {/*
-             * AlertDialog sekarang berada di dalam
-             * ActionCell masing-masing, tetapi hanya
-             * benar-benar aktif ketika deleteOpen.
-             *
-             * Tidak ada AlertDialogTrigger bersarang
-             * di DropdownMenu.
-             */}
 
             <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
                 <AlertDialogContent size="sm">
@@ -381,6 +300,35 @@ export const columnLetters = (onEdit: (letter: Letter) => void): ColumnDef<Lette
             const [year, month, day] = value.split('-');
 
             return `${day}-${month}-${year}`;
+        },
+    },
+    {
+        accessorKey: 'expired',
+        header: 'Expired',
+
+        cell: ({ row }) => {
+            const value = row.original.expired;
+            const isExpired = row.original.is_expired;
+
+            if (!value) return '-';
+
+            const [year, month, day] = value.split('-');
+            const formattedDate = `${day}-${month}-${year}`;
+
+            return (
+                <div className="flex flex-col items-start gap-1">
+                    <span
+                        className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ${
+                            isExpired
+                                ? 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-400'
+                                : 'bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-400'
+                        }`}
+                    >
+                        {isExpired ? 'Expired' : 'Aktif'}
+                    </span>
+                    <span>{formattedDate}</span>
+                </div>
+            );
         },
     },
 

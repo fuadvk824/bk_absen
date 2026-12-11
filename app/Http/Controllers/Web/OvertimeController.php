@@ -2,16 +2,18 @@
 
 namespace App\Http\Controllers\Web;
 
-use App\Exports\OvertimeExport;
+use App\Enums\NotificationCategory;
+use App\Enums\NotificationPriority;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Web\OvertimeResource;
 use App\Models\BusinessUnit;
 use App\Models\Department;
 use App\Models\Office;
 use App\Models\Overtime;
+use App\Services\NotificationService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
-use Maatwebsite\Excel\Facades\Excel;
 
 class OvertimeController extends Controller
 {
@@ -45,23 +47,50 @@ class OvertimeController extends Controller
     {
         $request->validate([
             'status' => 'required|in:approved,rejected',
+            'reason_reject' => [
+                'required_if:status,rejected',
+                'nullable',
+                'string',
+            ],
         ]);
 
-        $overtime->update([
-            'status' => $request->status,
-        ]);
+        DB::transaction(function () use ($request, $overtime) {
+            $oldStatus = $overtime->status;
+            $newStatus = $request->status;
 
-        $status = $request->status;
+            if ($oldStatus === $newStatus) {
+                return;
+            }
+
+            $overtime->update([
+                'status' => $newStatus,
+                'reason_reject' => $newStatus === 'rejected'
+                    ? $request->reason_reject
+                    : null,
+            ]);
+
+            $employee = $overtime->employee;
+
+            if ($employee) {
+                $approved = $newStatus === 'approved';
+
+                NotificationService::sendToEmployee(
+                    employee: $employee,
+                    title: $approved
+                        ? 'Pengajuan Lembur Disetujui'
+                        : 'Pengajuan Lembur Ditolak',
+                    message: $approved
+                        ? 'Pengajuan lembur Anda telah disetujui.'
+                        : ($overtime->reason_reject ?: 'Mohon maaf, pengajuan lembur Anda telah ditolak.'),
+                    category: NotificationCategory::OVERTIME,
+                    priority: NotificationPriority::NORMAL,
+                );
+            }
+        });
 
         return back()->with(
             'success',
-            "Status overtime berhasil di {$status}"
+            "Status overtime berhasil di {$request->status}"
         );
-    }
-
-    public function export(Request $request)
-    {
-        $columns = $request->input('columns', []);
-        return Excel::download(new OvertimeExport($request, $columns), 'overtime.xlsx');
     }
 }

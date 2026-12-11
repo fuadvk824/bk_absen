@@ -181,7 +181,7 @@ class LeaveController extends Controller
                 return response()->json(
                     [
                         'success' => true,
-                        'message' => 'Pengajuan leave berhasil',
+                        'message' => 'Pengajuan cuti berhasil',
                         'data' => $leave,
                     ],
                     200,
@@ -190,7 +190,7 @@ class LeaveController extends Controller
         } catch (\Exception $e) {
             return response()->json(
                 [
-                    'message' => 'Gagal mengajukan leave',
+                    'message' => 'Gagal mengajukan cuti',
                     'error' => $e->getMessage(),
                 ],
                 500,

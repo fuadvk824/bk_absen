@@ -362,6 +362,13 @@ export const columnAttendances: ColumnDef<AttendanceList>[] = [
         header: 'Jadwal Checkout',
         cell: ({ row }) => row.getValue('checkout_time') ?? '-',
     },
+
+    {
+        accessorKey: 'device',
+        header: 'Tipe Aplikasi',
+        cell: ({ row }) => row.getValue('device') ?? '-',
+    },
+    
     {
         id: 'action',
         header: 'Aksi',

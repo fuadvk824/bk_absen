@@ -153,6 +153,7 @@ class AssignShiftController extends Controller
                 $workSchedule->update([
                     'total_work_days' => $totalWorkDays,
                     'total_off_days' => $totalOffDays,
+                    'is_ready' => $totalOffDays >= 4,
                 ]);
             }
         });

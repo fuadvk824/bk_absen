@@ -302,7 +302,6 @@ const formatDate = (date?: string | null) => {
     return `${day} ${monthNames[monthIndex]} ${year}`;
 };
 
-// export const LetterDocument = ({ letter }: { letter: Letter }) => {
 interface LetterDocumentProps {
     letter: Letter;
     isRead?: boolean;

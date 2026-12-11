@@ -19,11 +19,13 @@ class LetterResource extends JsonResource
             'id' => $this->id,
             'employee_id' => $this->employee_id,
             'employee_code' => $this->employee?->employee_code,
+
             'name' => $this->name,
             'name_office' => $this->name_office,
             'nomor_surat' => $this->nomor_surat,
             'jenis_surat' => $this->jenis_surat,
             'tanggal_surat' => $this->tanggal_surat?->format('Y-m-d'),
+            'expired' => $this->expired?->format('Y-m-d'),
             'alasan_surat' => $this->alasan_surat,
 
             'pdf_url' => $this->read_at && $this->pdf_read_path

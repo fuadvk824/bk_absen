@@ -11,7 +11,7 @@ class WorkSchedule extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['employee_id', 'shift_id', 'start_date', 'end_date', 'total_work_days', 'total_off_days'];
+    protected $fillable = ['employee_id', 'shift_id', 'start_date', 'end_date', 'total_work_days', 'total_off_days', 'is_ready'];
 
     protected $casts = [
         'start_date' => 'date:Y-m-d',

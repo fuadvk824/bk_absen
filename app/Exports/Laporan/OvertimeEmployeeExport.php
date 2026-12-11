@@ -14,7 +14,6 @@ use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 
 
-// ==============  1 file banyak karyawan ===================
 class OvertimeEmployeeExport implements FromArray, WithEvents, ShouldAutoSize
 {
     protected int $employeeId;
@@ -122,7 +121,6 @@ class OvertimeEmployeeExport implements FromArray, WithEvents, ShouldAutoSize
 
             $row[] = [];
 
-            // header tabel karyawan
             $row[] = [
                 'No',
                 'Tanggal Pengajuan',
@@ -241,7 +239,6 @@ class OvertimeEmployeeExport implements FromArray, WithEvents, ShouldAutoSize
                                 ],
                             ]);
 
-                        // Cari baris TOTAL untuk grup ini
                         $endRow = $row;
 
                         for ($i = $row + 1; $i <= $highestRow; $i++) {
@@ -256,7 +253,6 @@ class OvertimeEmployeeExport implements FromArray, WithEvents, ShouldAutoSize
                             }
                         }
 
-                        // Border dari header sampai total
                         $sheet->getStyle("A{$row}:J{$endRow}")
                             ->applyFromArray([
                                 'borders' => [
@@ -269,7 +265,6 @@ class OvertimeEmployeeExport implements FromArray, WithEvents, ShouldAutoSize
                                 ],
                             ]);
 
-                        // Tebalkan baris total
                         $sheet->getStyle("A{$endRow}:J{$endRow}")
                             ->getFont()
                             ->setBold(true);

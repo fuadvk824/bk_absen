@@ -10,6 +10,8 @@ export type Letter = {
     nomor_surat: string;
     jenis_surat: LetterType;
     tanggal_surat: string;
+    expired: string;
+    is_expired: boolean;
     alasan_surat: string;
 
     pdf_path?: string | null;

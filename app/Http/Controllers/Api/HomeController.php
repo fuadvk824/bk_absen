@@ -10,6 +10,7 @@ use App\Models\Attendance;
 use App\Models\Employee;
 use App\Models\Leave;
 use App\Models\ShiftDetail;
+use App\Models\WorkSchedule;
 use App\Models\WorkScheduleDay;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -77,8 +78,15 @@ class HomeController extends Controller
                 $q->where('employee_id', $employeeId);
             })
             ->first();
+        $workSchedule = WorkSchedule::where('employee_id', $employeeId)
+            ->whereDate('start_date', '<=', $today)
+            ->whereDate('end_date', '>=', $today)
+            ->latest('id')
+            ->first();
 
-        $leave = Leave::where('employee_id', $employeeId)
+        $isScheduleReady = (bool) ($workSchedule?->is_ready ?? false);
+
+        $leave = Leave::query()->where('employee_id', $employeeId)
             ->where('status', 'approved')
             ->whereDate('start_date', '<=', $today)
             ->whereDate('end_date', '>=', $today)
@@ -104,7 +112,6 @@ class HomeController extends Controller
             $hasShift = !is_null($scheduleDay);
         }
 
-        // $is_off = ($scheduleDay?->is_off ?? false) || !is_null($leave);
         $is_leave = !is_null($leave);
         $is_off = ($scheduleDay?->is_off ?? false) || $is_leave;
 
@@ -119,6 +126,7 @@ class HomeController extends Controller
                 'is_leave' => $is_leave,
                 'has_shift' => $hasShift,
                 'limit_late' => $limitLate,
+                'is_schedule_ready' => $isScheduleReady,
             ]);
         }
 
@@ -151,6 +159,7 @@ class HomeController extends Controller
             'is_off' => $is_off,
             'is_leave' => $is_leave,
             'has_shift' => $hasShift,
+            'is_schedule_ready' => $isScheduleReady,
         ]);
     }
 
@@ -163,13 +172,12 @@ class HomeController extends Controller
         $request->validate([
             'location_status' => 'required',
 
-            'gambar_checkin' => $employeeId == 34
-                ? 'nullable|image'
-                : 'required|image',
+            'gambar_checkin' => 'nullable|image',
 
             'late_reason' => 'nullable|string',
             'late_proof' => 'nullable|image',
             'checkin_at' => 'nullable|date',
+            'device' => 'nullable|string',
         ]);
 
         $employee = Employee::with(['shift', 'office'])->findOrFail($employeeId);
@@ -211,7 +219,6 @@ class HomeController extends Controller
             ], 422);
         }
 
-        //fe
         if ($scheduleDay->is_off || $leave) {
             $message = $leave
                 ? 'Anda sedang cuti, tidak bisa checkin'
@@ -231,6 +238,8 @@ class HomeController extends Controller
             ], 400);
         }
 
+        $deviceLabel = $this->getDeviceLabel($request);
+
         return DB::transaction(function () use (
             $request,
             $employeeId,
@@ -239,17 +248,16 @@ class HomeController extends Controller
             $timezone,
             $imageService,
             $employeeCode,
+            $deviceLabel
         ) {
             $employee = Employee::with('shift')->findOrFail($employeeId);
 
-            //fe
             if (!$employee->shift) {
                 return response()->json([
                     'message' => 'Shift belum diatur'
                 ], 400);
             }
 
-            // $todayDay = strtolower(Carbon::now($timezone)->locale('id')->dayName);
             $todayDay = Carbon::parse($todayDate, $timezone)->locale('id')->dayName;
             $todayDay = strtolower($todayDay);
 
@@ -261,11 +269,6 @@ class HomeController extends Controller
                 ], 400);
             }
 
-            // $shiftCheckout = Carbon::today($timezone)
-            //     ->setTimeFromTimeString($shiftDetail->checkout_time);
-
-            // $shiftCheckin = Carbon::today($timezone)
-            //     ->setTimeFromTimeString($shiftDetail->checkin_time);
             $shiftCheckin = Carbon::parse(
                 $todayDate . ' ' . $shiftDetail->checkin_time,
                 $timezone
@@ -282,16 +285,6 @@ class HomeController extends Controller
                 ], 422);
             }
 
-            // $imagePath = null;
-
-            // if ($request->hasFile('gambar_checkin')) {
-            //     $imagePath = $imageService->upload(
-            //         $request->file('gambar_checkin'),
-            //         'att',
-            //         $employeeCode,
-            //         'attendance'
-            //     );
-            // }
             $imagePath = null;
 
             if ($request->hasFile('gambar_checkin')) {
@@ -339,27 +332,6 @@ class HomeController extends Controller
                 }
             }
 
-            // $lateProofPath = null;
-
-            // if ($request->hasFile('late_proof')) {
-            //     $lateProofPath = $imageService->upload(
-            //         $request->file('late_proof'),
-            //         'late',
-            //         $employeeCode,
-            //         'attendance'
-            //     );
-            // }
-            $lateProofPath = null;
-
-            if ($request->hasFile('late_proof')) {
-                $lateProofPath = $imageService->storeTemporary(
-                    $request->file('late_proof'),
-                    'late',
-                    $employeeCode,
-                    'attendance'
-                );
-            }
-
             $rangeStatus = $request->location_status;
             $finalStatus = $statusUtama . ' - ' . $rangeStatus;
 
@@ -387,10 +359,9 @@ class HomeController extends Controller
                 'longitude_checkin' => $request->longitude_checkin,
                 'distance_checkin' => $request->distance_checkin,
 
-                'device' => $request->device ?? 'Mobile',
+                'device' => $deviceLabel,
             ]);
 
-            // Dispatch job setelah transaksi database berhasil commit
             if ($imagePath) {
                 ProcessAttendanceImage::dispatch(
                     $attendance->id,
@@ -426,12 +397,11 @@ class HomeController extends Controller
         $request->validate([
             'location_status' => 'required',
 
-            'gambar_checkout' => $employeeId == 34
-                ? 'nullable|image'
-                : 'required|image',
+            'gambar_checkout' => 'nullable|image',
 
             'early_reason' => 'nullable|string',
             'checkout_at' => 'nullable|date',
+            'device' => 'nullable|string',
         ]);
 
         if ($employee->status === 'inactive') {
@@ -443,8 +413,6 @@ class HomeController extends Controller
         $timezone = $employee->office?->timezone ?? 'Asia/Jakarta';
 
         if ($request->filled('checkout_at')) {
-            // $checkOutTime = Carbon::parse($request->checkout_at)
-            //     ->timezone($timezone);
             $checkOutTime = Carbon::parse(
                 $request->checkout_at,
                 $timezone
@@ -470,7 +438,7 @@ class HomeController extends Controller
                 'message' => 'Sudah checkout',
             ], 400);
         }
-
+        $deviceLabel = $this->getDeviceLabel($request);
         return DB::transaction(function () use (
             $request,
             $imageService,
@@ -478,7 +446,8 @@ class HomeController extends Controller
             $employeeCode,
             $employee,
             $timezone,
-            $checkOutTime
+            $checkOutTime,
+            $deviceLabel
         ) {
 
             $imagePath = null;
@@ -549,7 +518,7 @@ class HomeController extends Controller
                 'longitude_checkout' => $request->longitude_checkout,
                 'distance_checkout' => $request->distance_checkout,
 
-                'device' => $request->device ?? 'Mobile',
+                'device' => $deviceLabel,
             ]);
 
             if ($imagePath) {
@@ -566,5 +535,21 @@ class HomeController extends Controller
                 'message' => 'Checkout berhasil',
             ], 200);
         });
+    }
+
+    private function getDeviceLabel(Request $request): ?string
+    {
+        $prefix = $request->input('device');
+
+        $version = DB::table('app_versions')
+            ->where('force_update', 1)
+            ->orderByDesc('id')
+            ->value('version');
+
+        if (!$version) {
+            return null;
+        }
+
+        return $prefix . $version;
     }
 }

@@ -48,8 +48,6 @@ class LeaveController extends Controller
             ? $perPage
             : 10;
 
-        // Kategori bulanan menggunakan bulan 1-12.
-        // Kategori tahunan selalu menggunakan bulan 0.
         $isMonthly = $leave->reset === 'bulanan';
 
         $month = $isMonthly

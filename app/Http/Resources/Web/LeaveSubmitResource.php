@@ -28,6 +28,7 @@ class LeaveSubmitResource extends JsonResource
 
             'file' => $this->file,
             'reason' => $this->reason,
+            'reason_reject' => $this->reason_reject,
 
             'status' => $this->status,
         ];

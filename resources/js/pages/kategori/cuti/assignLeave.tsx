@@ -33,6 +33,7 @@ import { columnAssignLeave } from './column-assignLeave';
 export interface Employee {
     id: number;
     name: string;
+    tanggal_awal_kerja: string;
 
     office: {
         name: string;

@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from 'react';
 import { router, useForm } from '@inertiajs/react';
-
 import { route } from 'ziggy-js';
 import { toast } from 'sonner';
 
@@ -8,6 +7,15 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+
+import { Check, ChevronsUpDown, X } from 'lucide-react';
+
 import { DialogFooter } from '@/components/ui/dialog';
 
 import type {
@@ -17,6 +25,7 @@ import type {
     NotificationEmployeeOption,
     NotificationOfficeOption,
 } from '@/types/type-table/notification';
+import { Badge } from '@/components/ui/badge';
 
 interface Props {
     close: () => void;
@@ -36,6 +45,18 @@ interface NotificationFormData {
     };
 }
 
+const categoryOptions: {
+    value: NotificationCategory;
+    label: string;
+}[] = [
+    { value: 'leave', label: 'Cuti' },
+    { value: 'overtime', label: 'Lembur' },
+    { value: 'offday', label: 'Libur' },
+    { value: 'sp', label: 'SP' },
+    { value: 'payroll', label: 'Payroll' },
+    { value: 'announcement', label: 'Announcement' },
+];
+
 export default function Form({ close, offices, employees }: Props) {
     const [loadingOptions, setLoadingOptions] = useState(false);
 
@@ -50,6 +71,9 @@ export default function Form({ close, offices, employees }: Props) {
             employee_ids: [],
         },
     });
+
+    const [officeOpen, setOfficeOpen] = useState(false);
+    const [employeeOpen, setEmployeeOpen] = useState(false);
 
     const handleToast = (page: any) => {
         const flash = page.props.flash as {
@@ -73,19 +97,16 @@ export default function Form({ close, offices, employees }: Props) {
         router.reload({
             only: [prop],
 
-            onStart: () => {
-                setLoadingOptions(true);
-            },
+            onStart: () => setLoadingOptions(true),
 
             onError: () => {
                 toast.error('Gagal memuat data pilihan penerima.');
             },
 
-            onFinish: () => {
-                setLoadingOptions(false);
-            },
+            onFinish: () => setLoadingOptions(false),
         });
     };
+
     const submit = (e: FormEvent) => {
         e.preventDefault();
 
@@ -98,12 +119,12 @@ export default function Form({ close, offices, employees }: Props) {
                 reset();
             },
 
-            onError: (errors) => {
-                const firstError = Object.values(errors)[0];
+            onError: (validationErrors) => {
+                const firstError = Object.values(validationErrors)[0];
 
                 toast.error(firstError || 'Terjadi kesalahan saat mengirim notifikasi.');
 
-                console.error('Notification validation errors:', errors);
+                console.error('Notification validation errors:', validationErrors);
             },
         });
     };
@@ -149,184 +170,357 @@ export default function Form({ close, offices, employees }: Props) {
             (data.target_type === 'employee' && data.target_data.employee_ids.length > 0 && employees !== undefined));
 
     return (
-        <form onSubmit={submit} className="mt-4 space-y-4">
-            <div className="grid grid-cols-3 items-start gap-3">
-                <div className="flex flex-col gap-1">
-                    <Label>Judul</Label>
-                    <Label className="text-xs text-muted-foreground">(notifikasi)</Label>
-                </div>
+        <form onSubmit={submit} className="mt-4 space-y-5">
+            <div className="space-y-1">
+                <Label htmlFor="title">Judul Notifikasi</Label>
 
-                <div className="col-span-2 space-y-1">
-                    <Input
-                        value={data.title}
-                        onChange={(e) => setData('title', e.target.value)}
-                        placeholder="Masukkan judul notifikasi"
-                        maxLength={255}
-                    />
+                <Input
+                    id="title"
+                    value={data.title}
+                    onChange={(e) => setData('title', e.target.value)}
+                    placeholder="Masukkan judul notifikasi"
+                    maxLength={255}
+                />
 
-                    {errors.title && <p className="text-sm text-red-500">{errors.title}</p>}
-                </div>
+                {errors.title && <p className="text-sm text-destructive">{errors.title}</p>}
             </div>
 
-            <div className="grid grid-cols-3 items-start gap-3">
-                <div className="flex flex-col gap-1">
-                    <Label>Pesan</Label>
-                    <Label className="text-xs text-muted-foreground">(isi notifikasi)</Label>
-                </div>
+            <div className="space-y-1">
+                <Label htmlFor="message">Pesan Notifikasi</Label>
 
-                <div className="col-span-2 space-y-1">
-                    <Textarea
-                        value={data.message}
-                        onChange={(e) => setData('message', e.target.value)}
-                        placeholder="Tulis pesan notifikasi..."
-                        rows={4}
-                    />
+                <Textarea
+                    id="message"
+                    value={data.message}
+                    onChange={(e) => setData('message', e.target.value)}
+                    placeholder="Tulis pesan notifikasi..."
+                    rows={4}
+                />
 
-                    {errors.message && <p className="text-sm text-red-500">{errors.message}</p>}
-                </div>
+                {errors.message && <p className="text-sm text-destructive">{errors.message}</p>}
             </div>
 
-            <div className="grid grid-cols-3 items-center gap-3">
-                <Label>Kategori</Label>
+            <div className="grid grid-cols-2 gap-4">
+                <div className="min-w-0 space-y-1">
+                    <Label>Kategori</Label>
 
-                <div className="col-span-2">
-                    <select
+                    <Select
                         value={data.category}
-                        onChange={(e) => setData('category', e.target.value as NotificationCategory)}
-                        className="h-9 w-full rounded-md border bg-background px-3 text-sm"
+                        onValueChange={(value) => setData('category', value as NotificationCategory)}
                     >
-                        <option value="announcement">Pengumuman</option>
-                        <option value="warning">Peringatan</option>
-                        <option value="system">Sistem</option>
-                        <option value="reminder">Pengingat</option>
-                    </select>
+                        <SelectTrigger className="w-full">
+                            <SelectValue placeholder="Pilih kategori" />
+                        </SelectTrigger>
 
-                    {errors.category && <p className="text-sm text-red-500">{errors.category}</p>}
+                        <SelectContent>
+                            {categoryOptions.map((category) => (
+                                <SelectItem key={category.value} value={category.value}>
+                                    {category.label}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+
+                    {errors.category && <p className="text-xs text-destructive">{errors.category}</p>}
                 </div>
-            </div>
 
-            <div className="grid grid-cols-3 items-center gap-3">
-                <Label>Prioritas</Label>
+                <div className="min-w-0 space-y-1">
+                    <Label>Prioritas</Label>
 
-                <div className="col-span-2">
-                    <select
+                    <Select
                         value={data.priority}
-                        onChange={(e) => setData('priority', e.target.value as NotificationPriority)}
-                        className="h-9 w-full rounded-md border bg-background px-3 text-sm"
+                        onValueChange={(value) => setData('priority', value as NotificationPriority)}
                     >
-                        <option value="low">Rendah</option>
-                        <option value="normal">Normal</option>
-                        <option value="high">Tinggi</option>
-                        <option value="urgent">Mendesak</option>
-                    </select>
+                        <SelectTrigger className="w-full">
+                            <SelectValue placeholder="Pilih prioritas" />
+                        </SelectTrigger>
 
-                    {errors.priority && <p className="text-sm text-red-500">{errors.priority}</p>}
+                        <SelectContent>
+                            <SelectItem value="low">Rendah</SelectItem>
+                            <SelectItem value="normal">Normal</SelectItem>
+                            <SelectItem value="high">Tinggi</SelectItem>
+                            <SelectItem value="urgent">Mendesak</SelectItem>
+                        </SelectContent>
+                    </Select>
+
+                    {errors.priority && <p className="text-xs text-destructive">{errors.priority}</p>}
                 </div>
             </div>
 
-            <div className="grid grid-cols-3 items-center gap-3">
+            <div className="space-y-1">
                 <Label>Target Penerima</Label>
 
-                <div className="col-span-2">
-                    <select
-                        value={data.target_type}
-                        onChange={(e) => updateTargetType(e.target.value as NotificationTargetType)}
-                        disabled={loadingOptions}
-                        className="h-9 w-full rounded-md border bg-background px-3 text-sm"
-                    >
-                        <option value="all">Semua Karyawan</option>
-                        <option value="office">Berdasarkan Kantor</option>
-                        <option value="employee">Karyawan Tertentu</option>
-                    </select>
+                <Select
+                    value={data.target_type}
+                    onValueChange={(value) => updateTargetType(value as NotificationTargetType)}
+                    disabled={loadingOptions}
+                >
+                    <SelectTrigger className="w-full">
+                        <SelectValue placeholder="Pilih target penerima" />
+                    </SelectTrigger>
 
-                    {errors.target_type && <p className="text-sm text-red-500">{errors.target_type}</p>}
-                </div>
+                    <SelectContent>
+                        <SelectItem value="all">Semua Karyawan</SelectItem>
+
+                        <SelectItem value="office">Berdasarkan Kantor</SelectItem>
+
+                        <SelectItem value="employee">Karyawan Tertentu</SelectItem>
+                    </SelectContent>
+                </Select>
+
+                {errors.target_type && <p className="text-sm text-destructive">{errors.target_type}</p>}
             </div>
 
             {data.target_type === 'office' && (
-                <div className="grid grid-cols-3 items-start gap-3">
+                <div className="space-y-3">
                     <div>
                         <Label>Pilih Kantor</Label>
-                        <p className="text-xs text-muted-foreground">(bisa lebih dari satu)</p>
+                        <p className="text-xs text-muted-foreground">Cari dan pilih satu atau lebih kantor.</p>
                     </div>
 
-                    <div className="col-span-2 max-h-40 space-y-2 overflow-y-auto rounded-md border p-3">
-                        {loadingOptions ? (
-                            <p className="text-sm text-muted-foreground">Memuat data kantor...</p>
-                        ) : offices === undefined ? (
-                            <p className="text-sm text-muted-foreground">Data kantor belum tersedia.</p>
-                        ) : offices.length === 0 ? (
-                            <p className="text-sm text-muted-foreground">Belum ada data kantor.</p>
-                        ) : (
-                            offices.map((office) => (
-                                <label key={office.id} className="flex cursor-pointer items-center gap-2 text-sm">
-                                    <input
-                                        type="checkbox"
-                                        checked={data.target_data.office_ids.includes(office.id)}
-                                        onChange={() => toggleOffice(office.id)}
-                                        className="h-4 w-4"
-                                    />
-                                    {office.name}
-                                </label>
-                            ))
-                        )}
+                    <Popover open={officeOpen} onOpenChange={setOfficeOpen}>
+                        <PopoverTrigger asChild>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                role="combobox"
+                                aria-expanded={officeOpen}
+                                disabled={loadingOptions || !offices?.length}
+                                className="w-full justify-between font-normal"
+                            >
+                                <span className="truncate">
+                                    {data.target_data.office_ids.length > 0
+                                        ? `${data.target_data.office_ids.length} kantor dipilih`
+                                        : 'Cari dan pilih kantor...'}
+                                </span>
 
-                        {errors['target_data.office_ids'] && (
-                            <p className="text-sm text-red-500">{errors['target_data.office_ids']}</p>
-                        )}
+                                <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
+                            </Button>
+                        </PopoverTrigger>
+
+                        <PopoverContent className="w-(--radix-popover-trigger-width) p-0" align="start">
+                            <Command>
+                                <CommandInput placeholder="Cari nama kantor..." />
+
+                                <CommandList>
+                                    <CommandEmpty>Kantor tidak ditemukan.</CommandEmpty>
+
+                                    <CommandGroup>
+                                        {offices?.map((office) => {
+                                            const selected = data.target_data.office_ids.includes(office.id);
+
+                                            return (
+                                                <CommandItem
+                                                    key={office.id}
+                                                    value={office.name}
+                                                    onSelect={() => toggleOffice(office.id)}
+                                                    className="cursor-pointer"
+                                                >
+                                                    <Check
+                                                        className={
+                                                            selected ? 'mr-2 size-4 opacity-100' : 'mr-2 size-4 opacity-0'
+                                                        }
+                                                    />
+
+                                                    {office.name}
+                                                </CommandItem>
+                                            );
+                                        })}
+                                    </CommandGroup>
+                                </CommandList>
+                            </Command>
+                        </PopoverContent>
+                    </Popover>
+
+                    {loadingOptions && <p className="text-xs text-muted-foreground">Memuat data kantor...</p>}
+
+                    {data.target_data.office_ids.length > 0 && (
+                        <p className="text-xs text-muted-foreground">
+                            {data.target_data.office_ids.length} kantor telah dipilih.
+                        </p>
+                    )}
+
+                    {errors['target_data.office_ids'] && (
+                        <p className="text-sm text-destructive">{errors['target_data.office_ids']}</p>
+                    )}
+                </div>
+            )}
+            {data.target_data.office_ids.length > 0 && (
+                <div className="space-y-1">
+                    <div className="flex items-center justify-between">
+                        <Label className="text-xs text-muted-foreground">Kantor Terpilih</Label>
+
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 text-xs text-destructive"
+                            onClick={() =>
+                                setData('target_data', {
+                                    ...data.target_data,
+                                    office_ids: [],
+                                })
+                            }
+                        >
+                            Hapus Semua
+                        </Button>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                        {offices
+                            ?.filter((office) => data.target_data.office_ids.includes(office.id))
+                            .map((office) => (
+                                <Badge key={office.id} variant="secondary" className="gap-1 py-1 pl-2">
+                                    {office.name}
+
+                                    <button
+                                        type="button"
+                                        onClick={() => toggleOffice(office.id)}
+                                        className="ml-1 rounded-full hover:text-destructive"
+                                        aria-label={`Hapus ${office.name}`}
+                                    >
+                                        <X className="size-3" />
+                                    </button>
+                                </Badge>
+                            ))}
                     </div>
                 </div>
             )}
 
             {data.target_type === 'employee' && (
-                <div className="grid grid-cols-3 items-start gap-3">
+                <div className="space-y-3">
                     <div>
                         <Label>Pilih Karyawan</Label>
-                        <p className="text-xs text-muted-foreground">(magang dan kontrak)</p>
+                        <p className="text-xs text-muted-foreground">
+                            Cari berdasarkan nama, NIK/kode karyawan, status, atau kantor.
+                        </p>
                     </div>
 
-                    <div className="col-span-2 max-h-48 space-y-2 overflow-y-auto rounded-md border p-3">
-                        {loadingOptions ? (
-                            <p className="text-sm text-muted-foreground">Memuat data karyawan...</p>
-                        ) : employees === undefined ? (
-                            <p className="text-sm text-muted-foreground">Data karyawan belum tersedia.</p>
-                        ) : employees.length === 0 ? (
-                            <p className="text-sm text-muted-foreground">Belum ada karyawan yang memenuhi syarat.</p>
-                        ) : (
-                            employees.map((employee) => (
-                                <label key={employee.id} className="flex cursor-pointer items-start gap-2 text-sm">
-                                    <input
-                                        type="checkbox"
-                                        checked={data.target_data.employee_ids.includes(employee.id)}
-                                        onChange={() => toggleEmployee(employee.id)}
-                                        className="mt-0.5 h-4 w-4"
-                                    />
+                    <Popover open={employeeOpen} onOpenChange={setEmployeeOpen}>
+                        <PopoverTrigger asChild>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                role="combobox"
+                                aria-expanded={employeeOpen}
+                                disabled={loadingOptions || !employees?.length}
+                                className="w-full justify-between font-normal"
+                            >
+                                <span className="truncate">
+                                    {data.target_data.employee_ids.length > 0
+                                        ? `${data.target_data.employee_ids.length} karyawan dipilih`
+                                        : 'Cari dan pilih karyawan...'}
+                                </span>
 
-                                    <span>
-                                        <span className="block font-medium">{employee.name}</span>
+                                <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
+                            </Button>
+                        </PopoverTrigger>
 
-                                        <span className="block text-xs text-muted-foreground">
-                                            {employee.employee_code}
-                                            {' · '}
-                                            {employee.status}
-                                            {' · '}
-                                            {employee.office_name ?? 'Tanpa kantor'}
-                                        </span>
-                                    </span>
-                                </label>
-                            ))
-                        )}
+                        <PopoverContent className="w-(--radix-popover-trigger-width) p-0" align="start">
+                            <Command>
+                                <CommandInput placeholder="Cari nama atau kode karyawan..." />
 
-                        {errors['target_data.employee_ids'] && (
-                            <p className="text-sm text-red-500">{errors['target_data.employee_ids']}</p>
-                        )}
+                                <CommandList className="max-h-64">
+                                    <CommandEmpty>Karyawan tidak ditemukan.</CommandEmpty>
+
+                                    <CommandGroup>
+                                        {employees?.map((employee) => {
+                                            const selected = data.target_data.employee_ids.includes(employee.id);
+
+                                            return (
+                                                <CommandItem
+                                                    key={employee.id}
+                                                    value={`${employee.name} ${employee.employee_code} ${employee.status} ${employee.office_name ?? ''} ${employee.id}`}
+                                                    onSelect={() => toggleEmployee(employee.id)}
+                                                    className="cursor-pointer"
+                                                >
+                                                    <Check
+                                                        className={
+                                                            selected ? 'mr-2 size-4 opacity-100' : 'mr-2 size-4 opacity-0'
+                                                        }
+                                                    />
+
+                                                    <div className="min-w-0 flex-1">
+                                                        <p className="truncate font-medium">{employee.name}</p>
+
+                                                        <p className="truncate text-xs text-muted-foreground">
+                                                            {employee.employee_code}
+                                                            {' · '}
+                                                            {employee.status}
+                                                            {' · '}
+                                                            {employee.office_name ?? 'Tanpa kantor'}
+                                                        </p>
+                                                    </div>
+                                                </CommandItem>
+                                            );
+                                        })}
+                                    </CommandGroup>
+                                </CommandList>
+                            </Command>
+                        </PopoverContent>
+                    </Popover>
+
+                    {loadingOptions && <p className="text-xs text-muted-foreground">Memuat data karyawan...</p>}
+
+                    {data.target_data.employee_ids.length > 0 && (
+                        <p className="text-xs text-muted-foreground">
+                            {data.target_data.employee_ids.length} karyawan telah dipilih.
+                        </p>
+                    )}
+
+                    {errors['target_data.employee_ids'] && (
+                        <p className="text-sm text-destructive">{errors['target_data.employee_ids']}</p>
+                    )}
+                </div>
+            )}
+
+            {data.target_data.employee_ids.length > 0 && (
+                <div className="space-y-1">
+                    <div className="flex items-center justify-between">
+                        <Label className="text-xs text-muted-foreground">Karyawan Terpilih</Label>
+
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 text-xs text-destructive"
+                            onClick={() =>
+                                setData('target_data', {
+                                    ...data.target_data,
+                                    employee_ids: [],
+                                })
+                            }
+                        >
+                            Hapus Semua
+                        </Button>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                        {employees
+                            ?.filter((employee) => data.target_data.employee_ids.includes(employee.id))
+                            .map((employee) => (
+                                <Badge key={employee.id} variant="secondary" className="gap-1 py-1 pl-2">
+                                    {employee.name}
+
+                                    <button
+                                        type="button"
+                                        onClick={() => toggleEmployee(employee.id)}
+                                        className="ml-1 rounded-full hover:text-destructive"
+                                        aria-label={`Hapus ${employee.name}`}
+                                    >
+                                        <X className="size-3" />
+                                    </button>
+                                </Badge>
+                            ))}
                     </div>
                 </div>
             )}
 
             {data.target_type === 'all' && (
-                <div className="rounded-md bg-muted p-3 text-xs text-muted-foreground">
-                    Notifikasi akan dikirim kepada seluruh karyawan berstatus magang dan kontrak yang memiliki akun login.
+                <div className="rounded-md border bg-muted/50 p-3">
+                    <p className="text-sm text-muted-foreground">
+                        Notifikasi akan dikirim kepada seluruh karyawan berstatus magang dan kontrak yang memiliki akun
+                        login.
+                    </p>
                 </div>
             )}
 

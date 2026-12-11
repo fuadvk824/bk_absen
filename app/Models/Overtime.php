@@ -11,7 +11,7 @@ class Overtime extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['employee_id', 'overtime_rate_id', 'date', 'time_from', 'time_to', 'reason', 'status', 'is_paid'];
+    protected $fillable = ['employee_id', 'overtime_rate_id', 'date', 'time_from', 'time_to', 'reason', 'reason_reject', 'status', 'is_paid'];
 
     protected $casts = [
         'date' => 'date:d-m-Y',

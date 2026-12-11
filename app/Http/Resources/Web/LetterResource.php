@@ -14,6 +14,10 @@ class LetterResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $isExpired = $this->expired
+            ? today()->gt($this->expired)
+            : false;
+
         return [
             'id' => $this->id,
             'employee_id' => $this->employee_id,
@@ -21,10 +25,12 @@ class LetterResource extends JsonResource
             'name' => $this->name,
             'name_office' => $this->name_office,
             'jabatan' => $this->employee?->position?->name,
-            
+
             'nomor_surat' => $this->nomor_surat,
             'jenis_surat' => $this->jenis_surat,
             'tanggal_surat' => $this->tanggal_surat?->format('Y-m-d'),
+            'expired' => $this->expired?->format('Y-m-d'),
+            'is_expired' => $isExpired,
             'alasan_surat' => $this->alasan_surat,
 
             'pdf_path' => $this->pdf_path,
@@ -35,6 +41,5 @@ class LetterResource extends JsonResource
             'sent_at' => $this->sent_at?->toISOString(),
             'read_at' => $this->read_at?->toISOString(),
         ];
-        
     }
 }

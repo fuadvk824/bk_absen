@@ -133,7 +133,7 @@ export function DataTable<TData>({
                         </Button>
                     </DropdownMenuTrigger>
 
-                    <DropdownMenuContent align="start" className="w-56 text-xs">
+                    <DropdownMenuContent align="end" className="w-56 text-xs">
                         {table.getAllLeafColumns().map((column) => {
                             const label = typeof column.columnDef.header === 'string' ? column.columnDef.header : column.id;
 

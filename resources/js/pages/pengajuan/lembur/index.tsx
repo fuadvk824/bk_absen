@@ -1,6 +1,6 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import type { VisibilityState } from '@tanstack/react-table';
-import { useRef, useState } from 'react';
+import { useRef, useState, useCallback, useMemo } from 'react';
 import { route } from 'ziggy-js';
 
 import { DataTable } from '@/components/table/datatable';
@@ -14,12 +14,27 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 
 import { useTableActions } from '@/lib/useTableAction';
 import { OvertimeList } from '@/types/pengajuan/overtimeList';
-import { columnOvertime } from './column-overtime';
 import { Label } from '@/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { CalendarIcon, FileSpreadsheet, RefreshCw } from 'lucide-react';
 import { format } from 'date-fns';
 import { Calendar } from '@/components/ui/calendar';
+
+import { Textarea } from '@/components/ui/textarea';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogMedia,
+    AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { CheckCheck, X } from 'lucide-react';
+import { toast } from 'sonner';
+import { columnOvertime } from './column-overtime';
 
 interface Option {
     id: number;
@@ -50,6 +65,14 @@ export default function Index({ overtimes, filters, offices, businessUnits, depa
     const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
     const [isRefreshing, setIsRefreshing] = useState(false);
     const allColumns = ['employee_name', 'date', 'waktu', 'reason', 'status', 'created_at'];
+
+    type ApprovalStatus = 'approved' | 'rejected';
+
+    const [dialogOpen, setDialogOpen] = useState(false);
+    const [selectedOvertime, setSelectedOvertime] = useState<OvertimeList | null>(null);
+    const [pendingStatus, setPendingStatus] = useState<ApprovalStatus | null>(null);
+    const [reasonReject, setReasonReject] = useState('');
+    const [processing, setProcessing] = useState(false);
 
     const [localFilters, setLocalFilters] = useState({
         search: filters.search ?? '',
@@ -114,6 +137,61 @@ export default function Index({ overtimes, filters, offices, businessUnits, depa
             },
         );
     };
+
+    const handleStatusAction = useCallback((overtime: OvertimeList, status: ApprovalStatus) => {
+        setSelectedOvertime(overtime);
+        setPendingStatus(status);
+        setReasonReject('');
+        setDialogOpen(true);
+    }, []);
+
+    const columns = useMemo(() => columnOvertime(handleStatusAction), [handleStatusAction]);
+
+    const submitStatus = () => {
+        if (!selectedOvertime || !pendingStatus) return;
+
+        if (pendingStatus === 'rejected' && !reasonReject.trim()) {
+            toast.error('Alasan penolakan wajib diisi');
+            return;
+        }
+
+        setProcessing(true);
+
+        router.patch(
+            route('overtime.updateStatus', {
+                overtime: selectedOvertime.id,
+            }),
+            {
+                status: pendingStatus,
+                reason_reject: pendingStatus === 'rejected' ? reasonReject.trim() : null,
+            },
+            {
+                preserveScroll: true,
+
+                onSuccess: (page) => {
+                    const flash = page.props.flash as {
+                        success?: string;
+                        error?: string;
+                    };
+
+                    if (flash.success) toast.success(flash.success);
+                    if (flash.error) toast.error(flash.error);
+
+                    setDialogOpen(false);
+                    setSelectedOvertime(null);
+                },
+
+                onError: () => {
+                    toast.error('Gagal memperbarui status');
+                },
+
+                onFinish: () => {
+                    setProcessing(false);
+                },
+            },
+        );
+    };
+
     return (
         <AppLayout breadcrumbs={[{ title: 'Pengajuan Lembur', href: route('overtime.index') }]}>
             <Head title="Pengajuan Lembur" />
@@ -293,7 +371,7 @@ export default function Index({ overtimes, filters, offices, businessUnits, depa
                 </div>
 
                 <DataTable<OvertimeList>
-                    columns={columnOvertime}
+                    columns={columns}
                     data={overtimes.data}
                     meta={overtimes.meta}
                     columnVisibility={columnVisibility}
@@ -301,6 +379,71 @@ export default function Index({ overtimes, filters, offices, businessUnits, depa
                     perPage={localFilters.perPage}
                     onPerPageChange={(value) => handleFilterChange(localFilters, setLocalFilters, 'perPage', value)}
                 />
+
+                <AlertDialog
+                    open={dialogOpen}
+                    onOpenChange={(open) => {
+                        if (!processing) setDialogOpen(open);
+                    }}
+                >
+                    <AlertDialogContent size="sm">
+                        <AlertDialogHeader className="items-center text-center">
+                            <AlertDialogMedia>
+                                {pendingStatus === 'approved' ? (
+                                    <CheckCheck className="text-green-600" />
+                                ) : (
+                                    <X className="text-red-600" />
+                                )}
+                            </AlertDialogMedia>
+
+                            <AlertDialogTitle>
+                                {pendingStatus === 'approved' ? 'Approve Overtime' : 'Reject Overtime'}
+                            </AlertDialogTitle>
+
+                            <AlertDialogDescription>
+                                {pendingStatus === 'approved'
+                                    ? 'Apakah kamu yakin ingin menyetujui pengajuan lembur ini?'
+                                    : 'Masukkan alasan penolakan pengajuan lembur ini.'}
+                            </AlertDialogDescription>
+                        </AlertDialogHeader>
+
+                        {pendingStatus === 'rejected' && (
+                            <div className="space-y-2">
+                                <Label htmlFor="reason_reject">Alasan Penolakan</Label>
+
+                                <Textarea
+                                    id="reason_reject"
+                                    placeholder="Tuliskan alasan penolakan..."
+                                    value={reasonReject}
+                                    onChange={(e) => setReasonReject(e.target.value)}
+                                    rows={4}
+                                    disabled={processing}
+                                />
+                            </div>
+                        )}
+
+                        <AlertDialogFooter className="sm:justify-center">
+                            <AlertDialogCancel className="cursor-pointer" disabled={processing}>
+                                Cancel
+                            </AlertDialogCancel>
+
+                            <AlertDialogAction
+                                className={
+                                    pendingStatus === 'approved'
+                                        ? 'cursor-pointer bg-green-600! hover:bg-green-700!'
+                                        : 'cursor-pointer bg-red-600! hover:bg-red-700!'
+                                }
+                                disabled={processing || (pendingStatus === 'rejected' && !reasonReject.trim())}
+                                onClick={(e) => {
+                                    e.preventDefault();
+                                    submitStatus();
+                                }}
+                            >
+                                {processing ? 'Processing...' : pendingStatus === 'approved' ? 'Approve' : 'Reject'}
+                            </AlertDialogAction>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
             </div>
         </AppLayout>
     );

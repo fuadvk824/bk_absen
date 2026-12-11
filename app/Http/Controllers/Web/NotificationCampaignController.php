@@ -22,7 +22,6 @@ use Inertia\Response;
 
 class NotificationCampaignController extends Controller
 {
-
     public function index(Request $request): Response
     {
         return Inertia::render(
@@ -66,7 +65,7 @@ class NotificationCampaignController extends Controller
         return Inertia::render('notifikasi/create', [
             'offices' => Office::query()
                 ->select(['id', 'name'])
-                ->orderBy('name')
+                ->orderBy('name', 'asc')
                 ->get(),
 
             'employees' => Employee::query()

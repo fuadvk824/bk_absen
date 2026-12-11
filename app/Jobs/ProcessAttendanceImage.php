@@ -11,7 +11,6 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Storage;
 
-
 class ProcessAttendanceImage implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
@@ -41,7 +40,6 @@ class ProcessAttendanceImage implements ShouldQueue
             return;
         }
 
-        // Proses kompresi gambar
         $finalPath = $imageService->processTemporary(
             $this->temporaryPath,
             $this->nameFile,
@@ -49,7 +47,6 @@ class ProcessAttendanceImage implements ShouldQueue
             'attendance'
         );
 
-        // Update hanya jika path belum berubah
         $updated = Attendance::whereKey($this->attendanceId)
             ->where($this->column, $this->temporaryPath)
             ->update([

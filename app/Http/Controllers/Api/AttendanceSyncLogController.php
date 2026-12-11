@@ -80,9 +80,7 @@ class AttendanceSyncLogController extends Controller
         ]);
 
         $user = $request->user();
-
-        // Mengambil employee dari user yang sedang login.
-        // Tidak menerima user_id atau employee_id dari aplikasi.
+ 
         $employeeId = $user->employee?->id;
 
         $log = AttendanceSyncLog::updateOrCreate(

@@ -1,47 +1,14 @@
-import { router } from '@inertiajs/react';
 import type { ColumnDef } from '@tanstack/react-table';
 import { CheckCheck, MoreHorizontal, X } from 'lucide-react';
-import { route } from 'ziggy-js';
 
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { OvertimeList } from '@/types/pengajuan/overtimeList';
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogMedia,
-    AlertDialogTitle,
-    AlertDialogTrigger,
-} from '@/components/ui/alert-dialog';
-import { toast } from 'sonner';
-import { useState } from 'react';
 
-const updateStatus = (id: number, status: string) => {
-    router.patch(
-        route('overtime.updateStatus', { overtime: id }),
-        { status },
-        {
-            preserveScroll: true,
-            onSuccess: (page) => {
-                const flash = page.props.flash as {
-                    success?: string;
-                    error?: string;
-                };
+type ApprovalStatus = 'approved' | 'rejected';
+type StatusAction = (overtime: OvertimeList, status: ApprovalStatus) => void;
 
-                if (flash.success) toast.success(flash.success);
-                if (flash.error) toast.error(flash.error);
-            },
-        },
-    );
-};
-
-export const columnOvertime: ColumnDef<OvertimeList>[] = [
+export const columnOvertime = (onStatusAction: StatusAction): ColumnDef<OvertimeList>[] => [
     {
         id: 'nomor',
         header: () => <div className="flex w-10! items-center justify-center">No.</div>,
@@ -76,6 +43,12 @@ export const columnOvertime: ColumnDef<OvertimeList>[] = [
 
         cell: ({ row }) => <div className="max-w-56 truncate">{row.getValue('reason') ?? '-'}</div>,
     },
+    {
+        accessorKey: 'reason_reject',
+        header: 'Alasan Ditolak',
+
+        cell: ({ row }) => <div className="max-w-56 truncate">{row.getValue('reason_reject') ?? '-'}</div>,
+    },
 
     {
         accessorKey: 'created_at',
@@ -107,94 +80,37 @@ export const columnOvertime: ColumnDef<OvertimeList>[] = [
 
         cell: ({ row }) => {
             const overtime = row.original;
-            const [open, setOpen] = useState(false);
-
-            const handleUpdate = (status: string) => {
-                updateStatus(overtime.id, status);
-                setOpen(false);
-            };
 
             return (
-                <DropdownMenu open={open} onOpenChange={setOpen}>
+                <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="cursor-pointer">
+                        <Button variant="ghost" size="icon">
                             <MoreHorizontal />
                         </Button>
                     </DropdownMenuTrigger>
 
                     <DropdownMenuContent align="end">
-                        <AlertDialog>
-                            <AlertDialogTrigger asChild>
-                                <DropdownMenuItem
-                                    className="cursor-pointer text-green-600"
-                                    disabled={overtime.status === 'approved'}
-                                    onSelect={(e) => e.preventDefault()}
-                                >
-                                    <CheckCheck /> Approved
-                                </DropdownMenuItem>
-                            </AlertDialogTrigger>
+                        <DropdownMenuItem
+                            className="cursor-pointer text-green-600"
+                            disabled={overtime.status === 'approved'}
+                            onSelect={() => onStatusAction(overtime, 'approved')}
+                        >
+                            <CheckCheck className="mr-2 h-4 w-4" />
+                            Approved
+                        </DropdownMenuItem>
 
-                            <AlertDialogContent size="sm">
-                                <AlertDialogHeader>
-                                    <AlertDialogMedia>
-                                        <CheckCheck className="text-green-600!" />
-                                    </AlertDialogMedia>
-                                    <AlertDialogTitle>Approve Overtime</AlertDialogTitle>
-                                    <AlertDialogDescription>
-                                        Apakah kamu yakin ingin menyetujui pengajuan lembur ini?
-                                    </AlertDialogDescription>
-                                </AlertDialogHeader>
-
-                                <AlertDialogFooter>
-                                    <AlertDialogCancel className="cursor-pointer">Cancel</AlertDialogCancel>
-
-                                    <AlertDialogAction
-                                        className="cursor-pointer bg-green-600!"
-                                        onClick={() => handleUpdate('approved')}
-                                    >
-                                        Approve
-                                    </AlertDialogAction>
-                                </AlertDialogFooter>
-                            </AlertDialogContent>
-                        </AlertDialog>
-
-                        <AlertDialog>
-                            <AlertDialogTrigger asChild>
-                                <DropdownMenuItem
-                                    className="cursor-pointer text-red-600"
-                                    disabled={overtime.status === 'rejected'}
-                                    onSelect={(e) => e.preventDefault()}
-                                >
-                                    <X /> Rejected
-                                </DropdownMenuItem>
-                            </AlertDialogTrigger>
-
-                            <AlertDialogContent size="sm">
-                                <AlertDialogHeader>
-                                    <AlertDialogMedia>
-                                        <X className="text-red-600" />
-                                    </AlertDialogMedia>
-                                    <AlertDialogTitle>Reject Overtime</AlertDialogTitle>
-                                    <AlertDialogDescription>
-                                        Apakah kamu yakin ingin menolak pengajuan lembur ini?
-                                    </AlertDialogDescription>
-                                </AlertDialogHeader>
-
-                                <AlertDialogFooter>
-                                    <AlertDialogCancel className="cursor-pointer">Cancel</AlertDialogCancel>
-
-                                    <AlertDialogAction
-                                        className="cursor-pointer bg-red-600"
-                                        onClick={() => handleUpdate('rejected')}
-                                    >
-                                        Reject
-                                    </AlertDialogAction>
-                                </AlertDialogFooter>
-                            </AlertDialogContent>
-                        </AlertDialog>
+                        <DropdownMenuItem
+                            className="cursor-pointer text-red-600"
+                            disabled={overtime.status === 'rejected'}
+                            onSelect={() => onStatusAction(overtime, 'rejected')}
+                        >
+                            <X className="mr-2 h-4 w-4" />
+                            Rejected
+                        </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
             );
         },
     },
+
 ];

@@ -13,7 +13,6 @@ use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 
-// ==============  1 file banyak karyawan ===================
 class OvertimeExport implements FromArray, WithEvents
 {
     protected array $rows = [];
@@ -72,10 +71,6 @@ class OvertimeExport implements FromArray, WithEvents
 
             $row[] = ['REKAP LAPORAN LEMBUR'];
 
-            // $periode =
-            //     ($this->request->start_date ?? '-') .
-            //     ' s/d ' .
-            //     ($this->request->end_date ?? '-');
             $startDate = $this->request->start_date
                 ? Carbon::parse($this->request->start_date)->format('d-m-Y')
                 : '-';
@@ -124,7 +119,6 @@ class OvertimeExport implements FromArray, WithEvents
 
             $row[] = [''];
 
-            // header tabel karyawan
             $row[] = [
                 'No',
                 'Tanggal Pengajuan',

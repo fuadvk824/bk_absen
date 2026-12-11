@@ -88,13 +88,13 @@ export const columnNotifications: ColumnDef<NotificationCampaign>[] = [
         header: 'Action',
         enableHiding: false,
         cell: ({ row }) => (
-            <Button asChild variant="ghost" size="icon" title="Lihat detail">
+            <Button asChild variant="ghost" size="default" title="Lihat detail">
                 <Link
                     href={route('notification-campaign.show', {
                         campaign: row.original.id,
                     })}
                 >
-                    <Eye className="h-4 w-4" />
+                    <Eye className="h-4 w-4" />Detail
                 </Link>
             </Button>
         ),
