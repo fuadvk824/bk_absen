@@ -1,9 +1,25 @@
+
 import type { ColumnDef } from '@tanstack/react-table';
 
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
 import { Button } from '@/components/ui/button';
-import { CheckCheck, MoreHorizontal, X } from 'lucide-react';
+import {
+    CheckCheck,
+    MoreHorizontal,
+    X,
+    FileText,
+    ExternalLink,
+} from 'lucide-react';
+
+import { router } from '@inertiajs/react';
+import { route } from 'ziggy-js';
+
 import { LeaveSubmitList } from '@/types/pengajuan/leavesubmitList';
 
 type ApprovalStatus = 'approved' | 'rejected';
@@ -20,13 +36,22 @@ const formatDate = (date: string) => {
     return `${day}-${month}-${year}`;
 };
 
-export const columnLeave = (onStatusAction: StatusAction): ColumnDef<LeaveSubmitList>[] => [
+export const columnLeave = (
+    onStatusAction: StatusAction,
+): ColumnDef<LeaveSubmitList>[] => [
     {
         id: 'nomor',
-        header: () => <div className="flex w-10! items-center justify-center">No.</div>,
-        cell: ({ row }) => <div className="w-10! text-center">{row.index + 1}.</div>,
+        header: () => (
+            <div className="flex w-10! items-center justify-center">
+                No.
+            </div>
+        ),
+        cell: ({ row }) => (
+            <div className="w-10! text-center">
+                {row.index + 1}.
+            </div>
+        ),
     },
-
     {
         accessorKey: 'employee_name',
         header: 'Nama Karyawan',
@@ -35,7 +60,6 @@ export const columnLeave = (onStatusAction: StatusAction): ColumnDef<LeaveSubmit
         accessorKey: 'leave_category',
         header: 'Kategori',
     },
-
     {
         accessorKey: 'start_date',
         header: 'Mulai',
@@ -63,14 +87,21 @@ export const columnLeave = (onStatusAction: StatusAction): ColumnDef<LeaveSubmit
                       ? 'bg-red-500 text-black'
                       : 'bg-yellow-500 text-black';
 
-            return <span className={`rounded-md px-2 py-1 text-xs ${color}`}>{status}</span>;
+            return (
+                <span className={`rounded-md px-2 py-1 text-xs ${color}`}>
+                    {status}
+                </span>
+            );
         },
     },
     {
         accessorKey: 'reason_reject',
         header: 'Alasan Ditolak',
-
-        cell: ({ row }) => <div className="max-w-56 truncate">{row.getValue('reason_reject') ?? '-'}</div>,
+        cell: ({ row }) => (
+            <div className="max-w-56 truncate">
+                {row.getValue('reason_reject') ?? '-'}
+            </div>
+        ),
     },
     {
         id: 'actions',
@@ -89,10 +120,29 @@ export const columnLeave = (onStatusAction: StatusAction): ColumnDef<LeaveSubmit
                     </DropdownMenuTrigger>
 
                     <DropdownMenuContent align="end">
+
+                        <DropdownMenuItem
+                            className="cursor-pointer"
+                            disabled={!leave.file}
+                            onSelect={() => {
+                                router.get(
+                                    route('leavesubmit.file', {
+                                        leavesubmit: leave.id,
+                                    }),
+                                );
+                            }}
+                        >
+                            <FileText className="mr-2 h-4 w-4" />
+                            Lihat File
+                            <ExternalLink className="ml-auto h-3 w-3" />
+                        </DropdownMenuItem>
+
                         <DropdownMenuItem
                             className="cursor-pointer text-green-600"
                             disabled={leave.status === 'approved'}
-                            onSelect={() => onStatusAction(leave, 'approved')}
+                            onSelect={() =>
+                                onStatusAction(leave, 'approved')
+                            }
                         >
                             <CheckCheck className="mr-2 h-4 w-4" />
                             Approved
@@ -101,15 +151,17 @@ export const columnLeave = (onStatusAction: StatusAction): ColumnDef<LeaveSubmit
                         <DropdownMenuItem
                             className="cursor-pointer text-red-600"
                             disabled={leave.status === 'rejected'}
-                            onSelect={() => onStatusAction(leave, 'rejected')}
+                            onSelect={() =>
+                                onStatusAction(leave, 'rejected')
+                            }
                         >
                             <X className="mr-2 h-4 w-4" />
                             Rejected
                         </DropdownMenuItem>
+
                     </DropdownMenuContent>
                 </DropdownMenu>
             );
         },
     },
- 
 ];

@@ -12,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('work_schedules', function (Blueprint $table) {
-            $table->boolean('is_ready')->after('total_of_days')->default(false);
+            $table->boolean('is_ready')->after('total_off_days')->default(false);
         });
     }
 
