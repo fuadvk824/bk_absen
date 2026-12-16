@@ -66,6 +66,7 @@ class HomeController extends Controller
 
     public function attendance(Request $request)
     {
+
         $today = Carbon::today()->toDateString();
         $employeeId = $request->user()->employee->id;
 
@@ -78,13 +79,30 @@ class HomeController extends Controller
                 $q->where('employee_id', $employeeId);
             })
             ->first();
+
+
+        $todayDate = Carbon::today();
+        if ($todayDate->day >= 20) {
+            $periodStart = $todayDate->copy()->startOfMonth()->day(26);
+            $periodEnd = $periodStart->copy()->addMonth()->day(25);
+        } else {
+            $periodStart = $todayDate->copy()->subMonth()->startOfMonth()->day(26);
+            $periodEnd = $todayDate->copy()->day(25);
+        }
         $workSchedule = WorkSchedule::where('employee_id', $employeeId)
+            ->whereDate('start_date', $periodStart->toDateString())
+            ->whereDate('end_date', $periodEnd->toDateString())
+            ->latest('id')
+            ->first();
+
+        $holiday = WorkSchedule::where('employee_id', $employeeId)
             ->whereDate('start_date', '<=', $today)
             ->whereDate('end_date', '>=', $today)
             ->latest('id')
             ->first();
 
         $isScheduleReady = (bool) ($workSchedule?->is_ready ?? false);
+        $isSubmitHoliday = (bool) ($holiday?->is_ready ?? false);
 
         $leave = Leave::query()->where('employee_id', $employeeId)
             ->where('status', 'approved')
@@ -127,6 +145,7 @@ class HomeController extends Controller
                 'has_shift' => $hasShift,
                 'limit_late' => $limitLate,
                 'is_schedule_ready' => $isScheduleReady,
+                'is_submit_holiday' => $isSubmitHoliday,
             ]);
         }
 
@@ -160,6 +179,7 @@ class HomeController extends Controller
             'is_leave' => $is_leave,
             'has_shift' => $hasShift,
             'is_schedule_ready' => $isScheduleReady,
+            'is_submit_holiday' => $isSubmitHoliday,
         ]);
     }
 

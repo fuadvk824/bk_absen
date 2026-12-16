@@ -112,11 +112,10 @@ Route::middleware(['auth', 'verified', 'role:super-admin|admin'])->group(functio
         ->name('overtime.')
         ->group(function () {
             Route::get('/', [OvertimeController::class, 'index'])->name('index');
-            // Route::get('/{overtime}/edit', [OvertimeController::class, 'edit'])->name('edit');
-            // Route::get('/{overtime}/show', [OvertimeController::class, 'show'])->name('show');
             Route::get('/create', [OvertimeController::class, 'create'])->name('create');
             Route::patch('/{overtime}/status', [OvertimeController::class, 'updateStatus'])->name('updateStatus');
-            // Route::post('/store', [OvertimeController::class, 'store'])->name('store');
+            Route::put('/{overtime}', [OvertimeController::class, 'update'])
+                ->name('update');
         });
 
     Route::prefix('kategori-lembur')

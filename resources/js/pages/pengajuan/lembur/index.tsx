@@ -91,6 +91,15 @@ export default function Index({ overtimes, filters, offices, businessUnits, depa
         exportRoute: 'overtime.export',
         allColumns,
     });
+    const [editDialogOpen, setEditDialogOpen] = useState(false);
+    const [editingOvertime, setEditingOvertime] = useState<OvertimeList | null>(null);
+    const [editForm, setEditForm] = useState({
+        date: '',
+        time_from: '',
+        time_to: '',
+    });
+
+    const [editProcessing, setEditProcessing] = useState(false);
 
     const searchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -145,7 +154,19 @@ export default function Index({ overtimes, filters, offices, businessUnits, depa
         setDialogOpen(true);
     }, []);
 
-    const columns = useMemo(() => columnOvertime(handleStatusAction), [handleStatusAction]);
+    const handleEdit = useCallback((overtime: OvertimeList) => {
+        setEditingOvertime(overtime);
+
+        setEditForm({
+            date: overtime.date,
+            time_from: overtime.time_from.substring(0, 5),
+            time_to: overtime.time_to.substring(0, 5),
+        });
+
+        setEditDialogOpen(true);
+    }, []);
+
+    const columns = useMemo(() => columnOvertime(handleStatusAction, handleEdit), [handleStatusAction, handleEdit]);
 
     const submitStatus = () => {
         if (!selectedOvertime || !pendingStatus) return;
@@ -187,6 +208,45 @@ export default function Index({ overtimes, filters, offices, businessUnits, depa
 
                 onFinish: () => {
                     setProcessing(false);
+                },
+            },
+        );
+    };
+
+    const submitEdit = () => {
+        if (!editingOvertime) return;
+
+        setEditProcessing(true);
+
+        router.put(
+            route('overtime.update', {
+                overtime: editingOvertime.id,
+            }),
+            editForm,
+            {
+                preserveScroll: true,
+
+                onSuccess: (page) => {
+                    const flash = page.props.flash as {
+                        success?: string;
+                        error?: string;
+                    };
+
+                    if (flash.success) toast.success(flash.success);
+                    if (flash.error) toast.error(flash.error);
+
+                    setEditDialogOpen(false);
+                    setEditingOvertime(null);
+                },
+
+                onError: (errors) => {
+                    Object.values(errors).forEach((message) => {
+                        toast.error(String(message));
+                    });
+                },
+
+                onFinish: () => {
+                    setEditProcessing(false);
                 },
             },
         );
@@ -379,6 +439,80 @@ export default function Index({ overtimes, filters, offices, businessUnits, depa
                     perPage={localFilters.perPage}
                     onPerPageChange={(value) => handleFilterChange(localFilters, setLocalFilters, 'perPage', value)}
                 />
+
+                <AlertDialog
+                    open={editDialogOpen}
+                    onOpenChange={(open) => {
+                        if (!editProcessing) setEditDialogOpen(open);
+                    }}
+                >
+                    <AlertDialogContent size="sm">
+                        <AlertDialogHeader>
+                            <AlertDialogTitle>Edit Pengajuan Lembur</AlertDialogTitle>
+                            <AlertDialogDescription>Ubah tanggal dan waktu pengajuan lembur.</AlertDialogDescription>
+                        </AlertDialogHeader>
+
+                        <div className="space-y-4">
+                            <div className="space-y-2">
+                                <Label>Tanggal Lembur</Label>
+                                <Input
+                                    type="date"
+                                    value={editForm.date}
+                                    onChange={(e) =>
+                                        setEditForm((prev) => ({
+                                            ...prev,
+                                            date: e.target.value,
+                                        }))
+                                    }
+                                    disabled={editProcessing}
+                                />
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-3">
+                                <div className="space-y-2">
+                                    <Label>Jam Mulai</Label>
+                                    <Input
+                                        type="time"
+                                        value={editForm.time_from}
+                                        onChange={(e) =>
+                                            setEditForm((prev) => ({
+                                                ...prev,
+                                                time_from: e.target.value,
+                                            }))
+                                        }
+                                        disabled={editProcessing}
+                                    />
+                                </div>
+
+                                <div className="space-y-2">
+                                    <Label>Jam Selesai</Label>
+                                    <Input
+                                        type="time"
+                                        value={editForm.time_to}
+                                        onChange={(e) =>
+                                            setEditForm((prev) => ({
+                                                ...prev,
+                                                time_to: e.target.value,
+                                            }))
+                                        }
+                                        disabled={editProcessing}
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        <AlertDialogFooter>
+                            <AlertDialogCancel disabled={editProcessing}>Batal</AlertDialogCancel>
+
+                            <Button
+                                onClick={submitEdit}
+                                disabled={editProcessing || !editForm.date || !editForm.time_from || !editForm.time_to}
+                            >
+                                {editProcessing ? 'Menyimpan...' : 'Simpan Perubahan'}
+                            </Button>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
 
                 <AlertDialog
                     open={dialogOpen}

@@ -1,5 +1,5 @@
 import type { ColumnDef } from '@tanstack/react-table';
-import { CheckCheck, MoreHorizontal, X } from 'lucide-react';
+import { CheckCheck, MoreHorizontal, Pencil, X } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -8,7 +8,11 @@ import { OvertimeList } from '@/types/pengajuan/overtimeList';
 type ApprovalStatus = 'approved' | 'rejected';
 type StatusAction = (overtime: OvertimeList, status: ApprovalStatus) => void;
 
-export const columnOvertime = (onStatusAction: StatusAction): ColumnDef<OvertimeList>[] => [
+// export const columnOvertime = (onStatusAction: StatusAction): ColumnDef<OvertimeList>[] => [
+
+type EditAction = (overtime: OvertimeList) => void;
+
+export const columnOvertime = (onStatusAction: StatusAction, onEdit: EditAction): ColumnDef<OvertimeList>[] => [
     {
         id: 'nomor',
         header: () => <div className="flex w-10! items-center justify-center">No.</div>,
@@ -90,6 +94,10 @@ export const columnOvertime = (onStatusAction: StatusAction): ColumnDef<Overtime
                     </DropdownMenuTrigger>
 
                     <DropdownMenuContent align="end">
+                        <DropdownMenuItem className="cursor-pointer" onSelect={() => onEdit(overtime)}>
+                            <Pencil className="mr-2 h-4 w-4" />
+                            Edit
+                        </DropdownMenuItem>
                         <DropdownMenuItem
                             className="cursor-pointer text-green-600"
                             disabled={overtime.status === 'approved'}
@@ -112,5 +120,4 @@ export const columnOvertime = (onStatusAction: StatusAction): ColumnDef<Overtime
             );
         },
     },
-
 ];

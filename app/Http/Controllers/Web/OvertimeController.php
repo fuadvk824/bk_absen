@@ -93,4 +93,23 @@ class OvertimeController extends Controller
             "Status overtime berhasil di {$request->status}"
         );
     }
+
+
+    public function update(Request $request, Overtime $overtime)
+    {
+        $validated = $request->validate([
+            'date' => ['required', 'date'],
+            'time_from' => ['required', 'date_format:H:i'],
+            'time_to' => ['required', 'date_format:H:i', 'after:time_from'],
+        ], [
+            'date.required' => 'Tanggal lembur wajib diisi.',
+            'time_from.required' => 'Jam mulai wajib diisi.',
+            'time_to.required' => 'Jam selesai wajib diisi.',
+            'time_to.after' => 'Jam selesai harus setelah jam mulai.',
+        ]);
+
+        $overtime->update($validated);
+
+        return back()->with('success', 'Pengajuan lembur berhasil diperbarui.');
+    }
 }
