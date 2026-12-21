@@ -21,7 +21,7 @@ class ShiftController extends Controller
         $perPage = $request->get('perPage', 10);
         $shifts = Shift::filter($request)->paginate($perPage)->withQueryString();
 
-        return Inertia::render('data-karyawan/shift-karyawan/index', [
+        return Inertia::render('kategori/shift-karyawan/index', [
             'shifts' => ShiftResource::collection($shifts)->response()->getData(true),
             'filters' => [
                 'search' => $request->search,
@@ -34,7 +34,7 @@ class ShiftController extends Controller
     {
         $days = ['senin', 'selasa', 'rabu', 'kamis', 'jumat', 'sabtu', 'minggu'];
 
-        return Inertia::render('data-karyawan/shift-karyawan/create', [
+        return Inertia::render('kategori/shift-karyawan/create', [
             'days' => $days,
         ]);
     }
@@ -80,7 +80,7 @@ class ShiftController extends Controller
     {
         $shift = $shift->load('shiftDetails');
 
-        return Inertia::render('data-karyawan/shift-karyawan/edit', [
+        return Inertia::render('kategori/shift-karyawan/edit', [
             'shift' => $shift,
         ]);
     }

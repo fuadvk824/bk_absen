@@ -364,12 +364,6 @@ export const columnAttendances: ColumnDef<AttendanceList>[] = [
     },
 
     {
-        accessorKey: 'device',
-        header: 'Tipe Aplikasi',
-        cell: ({ row }) => row.getValue('device') ?? '-',
-    },
-    
-    {
         id: 'action',
         header: 'Aksi',
         cell: ({ row }) => {

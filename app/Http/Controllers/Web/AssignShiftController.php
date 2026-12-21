@@ -51,7 +51,7 @@ class AssignShiftController extends Controller
 
         $currentPeriod = sprintf('%s - %s', $startPeriod->translatedFormat('d F Y'), $endPeriod->translatedFormat('d F Y'));
 
-        return Inertia::render('data-karyawan/shift-karyawan/assignEmployees', [
+        return Inertia::render('kategori/shift-karyawan/assignEmployees', [
 
             'employees' => AssignShiftResource::collection($employees)->response()->getData(true),
             'filters' => [

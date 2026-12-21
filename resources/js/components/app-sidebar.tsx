@@ -82,10 +82,6 @@ export function AppSidebar() {
                     href: '/employee',
                 },
                 {
-                    title: 'Shift Karyawan',
-                    href: '/shift',
-                },
-                {
                     title: 'Jadwal Kerja',
                     href: '/workschedule',
                 },
@@ -149,15 +145,6 @@ export function AppSidebar() {
                 {
                     title: 'Rekapitulasi Absensi',
                     href: '/laporan/attendance-report',
-                    // href: '/rekapitulasi-presensi',
-                },
-                {
-                    title: 'Produktifitas Karyawan',
-                    href: '/produktifitas-karyawan',
-                },
-                {
-                    title: 'Rekap Laporan',
-                    href: '/rekap-laporan',
                 },
             ],
         },
@@ -165,6 +152,10 @@ export function AppSidebar() {
             title: 'Kategori',
             icon: ChartBarStacked,
             children: [
+                {
+                    title: 'Kategori Shift',
+                    href: '/shift',
+                },
                 {
                     title: 'Kategori Gaji',
                     href: '/salary',
@@ -177,10 +168,6 @@ export function AppSidebar() {
                     title: 'Kategori Lembur',
                     href: '/kategori-lembur',
                 },
-                // {
-                //     title: 'Kategori Penilaian',
-                //     href: '/kategori-penilaian',
-                // },
             ],
         },
         {
@@ -198,6 +185,10 @@ export function AppSidebar() {
                 {
                     title: 'Att Sync Logs',
                     href: '/attendance-sync-logs',
+                },
+                {
+                    title: 'Type Device',
+                    href: '/attendance-device-logs',
                 },
             ],
             roles: ['super-admin'],

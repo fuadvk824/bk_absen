@@ -5,6 +5,7 @@ use App\Http\Controllers\Web\AssignBpjsController;
 use App\Http\Controllers\Web\AssignLeaveController;
 use App\Http\Controllers\Web\AssignShiftController;
 use App\Http\Controllers\Web\AttendanceController;
+use App\Http\Controllers\Web\AttendanceDeviceController;
 use App\Http\Controllers\Web\AttendanceSyncLogController;
 use App\Http\Controllers\Web\BusinessUnitController;
 use App\Http\Controllers\Web\DepartmentController;
@@ -310,6 +311,10 @@ Route::middleware(['auth', 'verified', 'role:super-admin|admin'])->group(functio
                 '/attendance-sync-logs',
                 [AttendanceSyncLogController::class, 'index']
             )->name('attendance-sync-log.index');
+            Route::get(
+                '/attendance-device-logs',
+                [AttendanceDeviceController::class, 'index']
+            )->name('attendance-device-log.index');
         });
 
     Route::get('/employee/export', [EmployeeController::class, 'export'])->name('employee.export');

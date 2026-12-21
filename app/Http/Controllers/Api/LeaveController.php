@@ -131,21 +131,42 @@ class LeaveController extends Controller
                 $request->leave_categories_id
             );
 
-            if ($category->reset === 'bulanan') {
+            // if ($category->reset === 'bulanan') {
+            //     if (
+            //         $start->year !== now()->year ||
+            //         $start->month !== now()->month ||
+            //         $end->year !== $start->year ||
+            //         $end->month !== $start->month
+            //     ) {
+            //         return response()->json([
+            //             'success' => false,
+            //             'message' => 'Pengajuan cuti bulanan hanya dapat dilakukan untuk bulan berjalan.',
+            //         ], 400);
+            //     }
+            // } elseif ($start->year !== now()->year || $end->year !== now()->year) {
 
+            //     return response()->json([
+            //         'success' => false,
+            //         'message' => 'Pengajuan cuti tahunan hanya dapat dilakukan untuk tahun berjalan.',
+            //     ], 400);
+            // }
+            $period = $this->getLeavePeriod();
+            if ($category->reset === 'bulanan') {
                 if (
-                    $start->year !== now()->year ||
-                    $start->month !== now()->month ||
-                    $end->year !== $start->year ||
-                    $end->month !== $start->month
+                    $start->year !== $period['year'] ||
+                    $start->month !== $period['month'] ||
+                    $end->year !== $period['year'] ||
+                    $end->month !== $period['month']
                 ) {
                     return response()->json([
                         'success' => false,
                         'message' => 'Pengajuan cuti bulanan hanya dapat dilakukan untuk bulan berjalan.',
                     ], 400);
                 }
-            } elseif ($start->year !== now()->year || $end->year !== now()->year) {
-
+            } elseif (
+                $start->year !== $period['year'] ||
+                $end->year !== $period['year']
+            ) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Pengajuan cuti tahunan hanya dapat dilakukan untuk tahun berjalan.',
@@ -228,17 +249,41 @@ class LeaveController extends Controller
         }
     }
 
+    // private function getActiveLeaveBalances($employeeId)
+    // {
+    //     $now = now();
+
+    //     return LeaveBalance::with('leaveCategory')
+    //         ->where('employee_id', $employeeId)
+    //         ->where('year', $now->year)
+    //         ->where(function ($query) use ($now) {
+
+    //             $query->where(function ($q) use ($now) {
+    //                 $q->where('month', $now->month)
+    //                     ->whereHas('leaveCategory', function ($category) {
+    //                         $category->where('reset', 'bulanan');
+    //                     });
+    //             })
+    //                 ->orWhere(function ($q) {
+    //                     $q->where('month', 0)
+    //                         ->whereHas('leaveCategory', function ($category) {
+    //                             $category->where('reset', 'tahunan');
+    //                         });
+    //                 });
+    //         })
+    //         ->get();
+    // }
     private function getActiveLeaveBalances($employeeId)
     {
-        $now = now();
+        $period = $this->getLeavePeriod();
 
         return LeaveBalance::with('leaveCategory')
             ->where('employee_id', $employeeId)
-            ->where('year', $now->year)
-            ->where(function ($query) use ($now) {
+            ->where('year', $period['year'])
+            ->where(function ($query) use ($period) {
 
-                $query->where(function ($q) use ($now) {
-                    $q->where('month', $now->month)
+                $query->where(function ($q) use ($period) {
+                    $q->where('month', $period['month'])
                         ->whereHas('leaveCategory', function ($category) {
                             $category->where('reset', 'bulanan');
                         });
@@ -251,5 +296,24 @@ class LeaveController extends Controller
                     });
             })
             ->get();
+    }
+
+    private function getLeavePeriod(): array
+    {
+        $now = now();
+
+        $isNextYear =
+            $now->month === 12 &&
+            $now->day >= 20;
+
+        return [
+            'year' => $isNextYear
+                ? $now->year + 1
+                : $now->year,
+
+            'month' => $isNextYear
+                ? 1
+                : $now->month,
+        ];
     }
 }

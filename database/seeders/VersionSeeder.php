@@ -3,7 +3,6 @@
 namespace Database\Seeders;
 
 use App\Models\AppVersion;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -15,13 +14,15 @@ class VersionSeeder extends Seeder
     public function run(): void
     {
         DB::transaction(function () {
+            AppVersion::query()->update([
+                'force_update' => false,
+            ]);
+
             AppVersion::create([
-                'version' => "1.0.0",
-                'apk_url' => "https://absensi.bisakulak.my.id/apk/bisa-absen-v1.0.0.apk",
-                // 'apk_arm64' => "https://absensi.bisakulak.my.id/apk/app-v1.0.0-arm64-v8a.apk",
-                // 'apk_v7a' => "https://absensi.bisakulak.my.id/apk/app-v1.0.0-armeabi-v7a.apk",
+                'version' => '1.0.3',
+                'apk_url' => 'https://absensi.bisakulak.my.id/apk/bisa-absen-v1.0.3.apk',
                 'force_update' => true,
-                'message' => 'Versi terbaru tersedia'
+                'message' => 'Versi terbaru tersedia',
             ]);
         });
     }

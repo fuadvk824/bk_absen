@@ -46,7 +46,7 @@ export default function ShiftForm({ data, setData, errors, processing, onSubmit,
                     <div className="grid gap-4 md:grid-cols-3">
                         <div>
                             <Label>Nama Shift</Label>
-                            <Input value={data.name_shift} onChange={(e) => setData('name_shift', e.target.value)} />
+                            <Input value={data.name_shift} placeholder='Masukkan nama shift' onChange={(e) => setData('name_shift', e.target.value)} />
                             {errors.name_shift && <p className="text-sm text-red-500">{errors.name_shift}</p>}
                         </div>
 
