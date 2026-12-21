@@ -53,7 +53,7 @@
                             </p>
 
                             <p>
-                                <a href="https://drive.google.com/drive/folders/1_PDbKfDO3lePuAr_coRV1nvAkbSjS34m?usp=drive_link" style="color:#2563eb;">
+                                <a href="https://drive.google.com/drive/folders/1L6oEMpE9K9IhtJxRotaf8mT--jcCxhnT?usp=sharing" style="color:#2563eb;">
                                     Download Aplikasi BK Absensi (Khusus Android)
                                 </a>
                             </p>
