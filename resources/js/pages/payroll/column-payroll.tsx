@@ -1,7 +1,11 @@
-import { Button } from '@/components/ui/button';
-import { Payroll } from '@/types/payroll/payrollList';
-import { router } from '@inertiajs/react';
 import type { ColumnDef } from '@tanstack/react-table';
+import { router } from '@inertiajs/react';
+import { route } from 'ziggy-js';
+
+import { MoreHorizontal, Eye, FileText, Lock } from 'lucide-react';
+
+import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 import {
     AlertDialog,
@@ -15,162 +19,198 @@ import {
     AlertDialogTitle,
     AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
+import { Payroll } from '@/types/payroll/payrollList';
 
-import { ArrowBigDownDash, Eye, Lock, Receipt } from 'lucide-react';
-import { route } from 'ziggy-js';
-import { toast } from 'sonner';
+const formatRupiah = (value: number) =>
+    new Intl.NumberFormat('id-ID', {
+        style: 'currency',
+        currency: 'IDR',
+        maximumFractionDigits: 0,
+    }).format(value);
 
-const handleToast = (page: any) => {
-    const flash = page.props.flash as {
-        success?: string;
-        error?: string;
-    };
+const formatDate = (date: string) =>
+    new Date(`${date}T00:00:00`).toLocaleDateString('id-ID', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+    });
 
-    if (flash?.success) toast.success(flash.success);
-    if (flash?.error) toast.error(flash.error);
-};
-
-const updatePayrollStatus = (id: number) => {
+const handleLock = (id: number) => {
     router.patch(
-        route('payroll.lock', id),
+        route('payroll.lock', { payroll: id }),
         {},
         {
             preserveScroll: true,
-            onSuccess: handleToast,
         },
     );
 };
 
-export const columnPayrolls = (onShowDetail: (payroll: Payroll) => void): ColumnDef<Payroll>[] => [
+export const columnPayrolls: ColumnDef<Payroll>[] = [
     {
         id: 'nomor',
         header: () => <div className="flex w-10! items-center justify-center">No.</div>,
         cell: ({ row }) => <div className="w-10! text-center">{row.index + 1}.</div>,
     },
     {
+        accessorKey: 'employee.employee_code',
+        header: 'Kode Karyawan',
+        cell: ({ row }) => (
+            <span className="text-xs text-muted-foreground">{row.original.employee?.employee_code ?? '-'}</span>
+        ),
+    },
+    {
         accessorKey: 'employee.name',
-        header: 'Karyawan',
-
-        cell: ({ row }) => {
-            const employee = row.original.employee;
-
-            return (
-                <div>
-                    <div className="font-medium">{employee.name}</div>
-
-                    <div className="text-xs text-muted-foreground">{employee.employee_code}</div>
-                </div>
-            );
-        },
+        header: 'Nama Karyawan',
+        cell: ({ row }) => <span className="font-medium">{row.original.employee?.name ?? '-'}</span>,
     },
-
     {
-        accessorKey: 'month',
-        header: 'Bulan',
+        id: 'office',
+        header: 'Kantor',
+        cell: ({ row }) => row.original.employee?.office?.name ?? '-',
     },
-
     {
-        accessorKey: 'year',
-        header: 'Tahun',
+        id: 'department',
+        header: 'Departemen',
+        cell: ({ row }) => row.original.employee?.department?.name ?? '-',
     },
-
+    {
+        id: 'period',
+        header: 'Periode Payroll',
+        cell: ({ row }) => (
+            <div className="text-xs">
+                {formatDate(row.original.period_start)}
+                <span className="mx-1">-</span>
+                {formatDate(row.original.period_end)}
+            </div>
+        ),
+    },
     {
         accessorKey: 'basic_salary',
         header: 'Gaji Pokok',
-
-        cell: ({ row }) => Number(row.getValue('basic_salary')).toLocaleString('id-ID'),
+        cell: ({ row }) => <span className="text-xs">{formatRupiah(Number(row.original.basic_salary))}</span>,
     },
-
     {
         accessorKey: 'total_additions',
         header: 'Tambahan',
-
-        cell: ({ row }) => Number(row.getValue('total_additions')).toLocaleString('id-ID'),
+        cell: ({ row }) => (
+            <span className="text-xs text-green-600">{formatRupiah(Number(row.original.total_additions))}</span>
+        ),
     },
-
     {
         accessorKey: 'total_deductions',
         header: 'Potongan',
-
-        cell: ({ row }) => Number(row.getValue('total_deductions')).toLocaleString('id-ID'),
+        cell: ({ row }) => (
+            <span className="text-xs text-red-600">{formatRupiah(Number(row.original.total_deductions))}</span>
+        ),
     },
-
     {
         accessorKey: 'net_salary',
         header: 'Gaji Bersih',
-
-        cell: ({ row }) => (
-            <span className="font-semibold">Rp {Number(row.getValue('net_salary')).toLocaleString('id-ID')}</span>
-        ),
+        cell: ({ row }) => <span className="text-xs font-semibold">{formatRupiah(Number(row.original.net_salary))}</span>,
     },
+    {
+        accessorKey: 'is_locked',
+        header: 'Status',
+        cell: ({ row }) => {
+            const isLocked = row.original.is_locked === 'lunas';
 
+            return (
+                <span
+                    className={`rounded-md px-2 py-1 text-[11px] font-medium ${
+                        isLocked ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'
+                    }`}
+                >
+                    {isLocked ? 'Lunas' : 'Belum Lunas'}
+                </span>
+            );
+        },
+    },
     {
         id: 'actions',
-
-        header: 'Aksi',
-
+        header: 'Action',
+        enableHiding: false,
         cell: ({ row }) => {
             const payroll = row.original;
 
-            const isPaid = payroll.is_locked === 'lunas';
-
             return (
-                <div className="flex gap-2">
-                    <Button className="hover:scale-105" size="sm" variant="outline" onClick={() => onShowDetail(payroll)}>
-                        <Eye className="h-4 w-4" />
-                    </Button>
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon">
+                            <MoreHorizontal />
+                        </Button>
+                    </DropdownMenuTrigger>
 
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() =>
-                            router.visit(
-                                route('payroll.pdf', {
-                                    payroll: payroll.id,
-                                }),
-                            )
-                        }
-                        className="hover:scale-105"
-                    >
-                        <ArrowBigDownDash className="h-4 w-4" />
-                        Download
-                    </Button>
+                    <DropdownMenuContent align="end">
+                        <DropdownMenuItem
+                            className="cursor-pointer"
+                            onClick={() =>
+                                router.get(
+                                    route('payroll.show', {
+                                        payroll: payroll.id,
+                                    }),
+                                )
+                            }
+                        >
+                            <Eye className="h-4 w-4" />
+                            Detail Payroll
+                        </DropdownMenuItem>
 
-                    <AlertDialog>
-                        <AlertDialogTrigger asChild>
-                            <Button size="sm" disabled={isPaid} className="hover:scale-105">
-                                <Lock className="h-4 w-4" />
+                        <DropdownMenuItem
+                            className="cursor-pointer"
+                            onClick={() =>
+                                window.open(
+                                    route('payroll.pdf', {
+                                        payroll: payroll.id,
+                                    }),
+                                    '_blank',
+                                )
+                            }
+                        >
+                            <FileText className="h-4 w-4" />
+                            Cetak Slip Gaji
+                        </DropdownMenuItem>
 
-                                {payroll.is_locked === 'bayar' ? 'Bayar' : 'Lunas'}
-                            </Button>
-                        </AlertDialogTrigger>
+                        {payroll.is_locked !== 'lunas' && (
+                            <AlertDialog>
+                                <AlertDialogTrigger asChild>
+                                    <DropdownMenuItem
+                                        className="cursor-pointer text-green-600"
+                                        onSelect={(e) => e.preventDefault()}
+                                    >
+                                        <Lock className="h-4 w-4" />
+                                        Tandai Lunas
+                                    </DropdownMenuItem>
+                                </AlertDialogTrigger>
 
-                        <AlertDialogContent size="sm">
-                            <AlertDialogHeader>
-                                <AlertDialogMedia>
-                                    <Receipt className="text-green-600" />
-                                </AlertDialogMedia>
+                                <AlertDialogContent size="sm">
+                                    <AlertDialogHeader>
+                                        <AlertDialogMedia>
+                                            <Lock className="text-green-600" />
+                                        </AlertDialogMedia>
 
-                                <AlertDialogTitle>Konfirmasi Payroll</AlertDialogTitle>
+                                        <AlertDialogTitle>Konfirmasi Payroll</AlertDialogTitle>
 
-                                <AlertDialogDescription>
-                                    Apakah kamu yakin ingin mengubah status payroll menjadi <b>Lunas</b>?
-                                </AlertDialogDescription>
-                            </AlertDialogHeader>
+                                        <AlertDialogDescription>
+                                            Apakah kamu yakin ingin menandai payroll{' '}
+                                            <span className="font-semibold">{payroll.employee?.name}</span> sebagai lunas?
+                                        </AlertDialogDescription>
+                                    </AlertDialogHeader>
 
-                            <AlertDialogFooter>
-                                <AlertDialogCancel className="cursor-pointer">Cancel</AlertDialogCancel>
+                                    <AlertDialogFooter>
+                                        <AlertDialogCancel className="cursor-pointer">Batal</AlertDialogCancel>
 
-                                <AlertDialogAction
-                                    className="bg-green-600! hover:bg-black!"
-                                    onClick={() => updatePayrollStatus(payroll.id)}
-                                >
-                                    Ya, Bayar
-                                </AlertDialogAction>
-                            </AlertDialogFooter>
-                        </AlertDialogContent>
-                    </AlertDialog>
-                </div>
+                                        <AlertDialogAction
+                                            className="cursor-pointer bg-green-600"
+                                            onClick={() => handleLock(payroll.id)}
+                                        >
+                                            Ya, Tandai Lunas
+                                        </AlertDialogAction>
+                                    </AlertDialogFooter>
+                                </AlertDialogContent>
+                            </AlertDialog>
+                        )}
+                    </DropdownMenuContent>
+                </DropdownMenu>
             );
         },
     },

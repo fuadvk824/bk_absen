@@ -33,4 +33,10 @@ class AttendanceSyncLog extends Model
             'metadata' => 'array',
         ];
     }
+
+
+    public function employee()
+    {
+        return $this->belongsTo(Employee::class);
+    }
 }

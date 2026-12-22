@@ -168,6 +168,14 @@ export function AppSidebar() {
                     title: 'Kategori Lembur',
                     href: '/kategori-lembur',
                 },
+                // {
+                //     title: 'Holiday',
+                //     href: '/holiday',
+                // },
+                // {
+                //     title: 'Reimbursement',
+                //     href: '/reimbursement',
+                // },
             ],
         },
         {

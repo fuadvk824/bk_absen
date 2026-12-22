@@ -18,7 +18,6 @@ class OffdayRequestController extends Controller
     public function index(Request $request)
     {
         $perPage = (int) $request->input('perPage', 10);
-        $perPage = max(1, min(100, $perPage));
 
         $today = Carbon::today();
 
@@ -152,6 +151,9 @@ class OffdayRequestController extends Controller
             )
             ->selectRaw(
                 'MIN(offday_requests.since) as since'
+            )
+            ->selectRaw(
+                'MAX(offday_requests.reason) as reason'
             )
             ->selectRaw(
                 'GROUP_CONCAT(
@@ -481,5 +483,4 @@ class OffdayRequestController extends Controller
 
         return $updated;
     }
-
 }

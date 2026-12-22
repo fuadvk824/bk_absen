@@ -17,7 +17,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { BadgeDollarSign, FileSpreadsheet, RefreshCw } from 'lucide-react';
 
 import { PaginationMeta } from '@/types/pagination';
-import { SalaryList } from '@/types/kategori-masterdata/salaryList';
+import { SalaryList } from '@/types/kategori/salaryList';
 
 import { useTableActions } from '@/lib/useTableAction';
 

@@ -8,8 +8,8 @@ class Payroll extends Model
 {
     protected $fillable = [
         'employee_id',
-        'month',
-        'year',
+        'period_start',
+        'period_end',
         'basic_salary',
         'total_additions',
         'total_deductions',
@@ -18,6 +18,8 @@ class Payroll extends Model
     ];
 
     protected $casts = [
+        'period_start' => 'date',
+        'period_end' => 'date',
         'basic_salary' => 'decimal:2',
         'total_additions' => 'decimal:2',
         'total_deductions' => 'decimal:2',
@@ -34,6 +36,4 @@ class Payroll extends Model
     {
         return $this->hasMany(PayrollItem::class);
     }
-
-    
 }

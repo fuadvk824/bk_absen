@@ -21,7 +21,6 @@ class MonitoringAbsensiController extends Controller
         ]);
 
         $perPage = $request->integer('perPage', 10);
-        $perPage = max(1, min($perPage, 100));
 
         $officeId = $request->input('office_id');
 

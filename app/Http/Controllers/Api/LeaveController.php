@@ -249,30 +249,6 @@ class LeaveController extends Controller
         }
     }
 
-    // private function getActiveLeaveBalances($employeeId)
-    // {
-    //     $now = now();
-
-    //     return LeaveBalance::with('leaveCategory')
-    //         ->where('employee_id', $employeeId)
-    //         ->where('year', $now->year)
-    //         ->where(function ($query) use ($now) {
-
-    //             $query->where(function ($q) use ($now) {
-    //                 $q->where('month', $now->month)
-    //                     ->whereHas('leaveCategory', function ($category) {
-    //                         $category->where('reset', 'bulanan');
-    //                     });
-    //             })
-    //                 ->orWhere(function ($q) {
-    //                     $q->where('month', 0)
-    //                         ->whereHas('leaveCategory', function ($category) {
-    //                             $category->where('reset', 'tahunan');
-    //                         });
-    //                 });
-    //         })
-    //         ->get();
-    // }
     private function getActiveLeaveBalances($employeeId)
     {
         $period = $this->getLeavePeriod();

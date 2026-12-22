@@ -20,6 +20,8 @@ import {
     AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 import { toast } from 'sonner';
@@ -58,12 +60,11 @@ const updateStatus = (id: number, action: string) => {
 };
 
 export const columnEmployees: ColumnDef<EmployeeList>[] = [
-   {
+    {
         id: 'nomor',
         header: () => <div className="flex w-10! items-center justify-center">No.</div>,
         cell: ({ row }) => <div className="w-10! text-center">{row.index + 1}.</div>,
     },
-
 
     {
         accessorKey: 'employee_code',
@@ -113,7 +114,27 @@ export const columnEmployees: ColumnDef<EmployeeList>[] = [
     {
         accessorKey: 'alamat',
         header: 'Alamat',
-        cell: ({ row }) => <div className="max-w-56 truncate">{row.getValue('alamat') ?? '-'}</div>,
+        cell: ({ row }) => {
+            const alamat = row.original.alamat;
+
+            if (!alamat) {
+                return <span className="text-xs text-muted-foreground">-</span>;
+            }
+
+            return (
+                <TooltipProvider delayDuration={200}>
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <div className="max-w-56 cursor-help truncate text-xs">{alamat}</div>
+                        </TooltipTrigger>
+
+                        <TooltipContent side="top" align="start" className="max-w-md wrap-break-word">
+                            <p className="text-xs leading-relaxed">{alamat}</p>
+                        </TooltipContent>
+                    </Tooltip>
+                </TooltipProvider>
+            );
+        },
     },
 
     {

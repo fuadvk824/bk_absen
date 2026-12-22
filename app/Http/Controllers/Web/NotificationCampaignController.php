@@ -234,11 +234,7 @@ class NotificationCampaignController extends Controller
         Request $request,
         NotificationCampaign $campaign
     ): Response {
-        $validated = $request->validate([
-            'per_page' => ['nullable', 'integer'],
-        ]);
-
-        $perPage = (int) ($validated['per_page'] ?? 10);
+        $perPage = $request->integer('perPage', 10);
 
         $campaign->load('creator:id,employee_code,name');
 

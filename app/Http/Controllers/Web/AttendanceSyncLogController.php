@@ -13,14 +13,18 @@ class AttendanceSyncLogController extends Controller
 {
     public function index(Request $request)
     {
-        $perPage = min(
-            max((int) $request->get('perPage', 10), 1),
-            100
-        );
+        $perPage = $request->integer('perPage', 10);
 
+        $date = $request->input('date');
         $search = $request->get('search');
 
         $logs = AttendanceSyncLog::query()
+            ->with('employee:id,name')
+
+            ->when($date, function ($q) use ($date) {
+                $q->whereDate('created_at', $date);
+            })
+
             ->when($search, function ($q) use ($search) {
                 $q->where(function ($query) use ($search) {
                     $query->where('client_event_id', 'like', "%{$search}%")
@@ -33,6 +37,7 @@ class AttendanceSyncLogController extends Controller
                         ->orWhere('error_message', 'like', "%{$search}%");
                 });
             })
+
             ->latest('created_at')
             ->paginate($perPage)
             ->withQueryString();
@@ -45,8 +50,8 @@ class AttendanceSyncLogController extends Controller
             'filters' => [
                 'search' => $search,
                 'perPage' => $perPage,
+                'date' => $date,
             ],
         ]);
     }
 }
-

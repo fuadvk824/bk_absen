@@ -57,10 +57,30 @@ class Employee extends Model
         return $this->belongsTo(Shift::class);
     }
 
+
     public function attendance()
     {
         return $this->hasMany(Attendance::class);
     }
+
+    public function leaves()
+    {
+        return $this->hasMany(Leave::class);
+    }
+    public function overtimes()
+    {
+        return $this->hasMany(Overtime::class);
+    }
+
+    public function reimbursements()
+    {
+        return $this->hasMany(Reimbursement::class);
+    }
+    public function payrolls()
+    {
+        return $this->hasMany(Payroll::class);
+    }
+
 
     public function workSchedules()
     {

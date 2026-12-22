@@ -44,10 +44,6 @@ class LeaveController extends Controller
 
         $year = max(2000, min($year, 2100));
 
-        $perPage = in_array($perPage, [10, 25, 50, 100, 500], true)
-            ? $perPage
-            : 10;
-
         $isMonthly = $leave->reset === 'bulanan';
 
         $month = $isMonthly

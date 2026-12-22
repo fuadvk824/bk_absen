@@ -4,12 +4,10 @@ import { CheckCheck, MoreHorizontal, Pencil, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { OvertimeList } from '@/types/pengajuan/overtimeList';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 type ApprovalStatus = 'approved' | 'rejected';
 type StatusAction = (overtime: OvertimeList, status: ApprovalStatus) => void;
-
-// export const columnOvertime = (onStatusAction: StatusAction): ColumnDef<OvertimeList>[] => [
-
 type EditAction = (overtime: OvertimeList) => void;
 
 export const columnOvertime = (onStatusAction: StatusAction, onEdit: EditAction): ColumnDef<OvertimeList>[] => [
@@ -44,9 +42,29 @@ export const columnOvertime = (onStatusAction: StatusAction, onEdit: EditAction)
     {
         accessorKey: 'reason',
         header: 'Pekerjaan',
+        cell: ({ row }) => {
+            const reason = row.original.reason;
 
-        cell: ({ row }) => <div className="max-w-56 truncate">{row.getValue('reason') ?? '-'}</div>,
+            if (!reason) {
+                return <span className="text-xs text-muted-foreground">-</span>;
+            }
+
+            return (
+                <TooltipProvider delayDuration={200}>
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <div className="max-w-56 cursor-help truncate text-xs">{reason}</div>
+                        </TooltipTrigger>
+
+                        <TooltipContent side="top" align="start" className="max-w-md wrap-break-word">
+                            <p className="text-xs leading-relaxed">{reason}</p>
+                        </TooltipContent>
+                    </Tooltip>
+                </TooltipProvider>
+            );
+        },
     },
+
     {
         accessorKey: 'reason_reject',
         header: 'Alasan Ditolak',

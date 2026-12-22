@@ -1,153 +1,251 @@
-
+import { useMemo, useState } from 'react';
 import { useForm } from '@inertiajs/react';
 import { route } from 'ziggy-js';
-import { format } from 'date-fns';
 
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
-import { Calendar } from '@/components/ui/calendar';
-import {
-    Popover,
-    PopoverContent,
-    PopoverTrigger,
-} from '@/components/ui/popover';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
-interface Props {
-    close: () => void;
+interface OfficeOption {
+    id: number;
+    name: string;
 }
 
-export default function GeneratePayrollDialog({ close }: Props) {
-    const { data, setData, post, processing } = useForm({
-        month: new Date().getMonth() + 1,
-        year: new Date().getFullYear(),
-        dates: [] as string[],
+interface EmployeeOption {
+    id: number;
+    employee_code: string;
+    name: string;
+    office_id: number | null;
+}
+
+interface Props {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    offices: OfficeOption[];
+    employees: EmployeeOption[];
+}
+
+type GenerateScope = 'all' | 'office' | 'employees';
+
+export default function GeneratePayrollDialog({ open, onOpenChange, offices, employees }: Props) {
+    const [employeeSearch, setEmployeeSearch] = useState('');
+
+    const form = useForm({
+        period_start: '',
+        period_end: '',
+        scope: 'all' as GenerateScope,
+        office_id: '',
+        employee_ids: [] as number[],
     });
 
-    const months = [
-        { value: 1, label: '26 Des - 25 Jan' },
-        { value: 2, label: '26 Jan - 25 Feb' },
-        { value: 3, label: '26 Feb - 25 Mar' },
-        { value: 4, label: '26 Mar - 25 Apr' },
-        { value: 5, label: '26 Apr - 25 Mei' },
-        { value: 6, label: '26 Mei - 25 Jun' },
-        { value: 7, label: '26 Jun - 25 Jul' },
-        { value: 8, label: '26 Jul - 25 Ags' },
-        { value: 9, label: '26 Ags - 25 Sep' },
-        { value: 10, label: '26 Sep - 25 Okt' },
-        { value: 11, label: '26 Okt - 25 Nov' },
-        { value: 12, label: '26 Nov - 25 Des' },
-    ];
+    const filteredEmployees = useMemo(() => {
+        const keyword = employeeSearch.toLowerCase().trim();
 
-    const currentYear = new Date().getFullYear();
+        if (!keyword) return employees;
 
-    const years = Array.from({ length: 20 }, (_, i) => currentYear - 2 + i);
+        return employees.filter(
+            (employee) =>
+                employee.name.toLowerCase().includes(keyword) || employee.employee_code.toLowerCase().includes(keyword),
+        );
+    }, [employees, employeeSearch]);
 
-    const submit = (e: React.FormEvent) => {
+    const toggleEmployee = (employeeId: number) => {
+        const selected = form.data.employee_ids;
+
+        form.setData(
+            'employee_ids',
+            selected.includes(employeeId) ? selected.filter((id) => id !== employeeId) : [...selected, employeeId],
+        );
+    };
+
+    const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
 
-        post(route('payroll.generate'), {
+        form.post(route('payroll.generate'), {
             preserveScroll: true,
             onSuccess: () => {
-                close();
+                onOpenChange(false);
+                form.reset();
+                setEmployeeSearch('');
             },
         });
     };
 
+    const handleClose = (value: boolean) => {
+        if (!value && form.processing) return;
+
+        onOpenChange(value);
+
+        if (!value) {
+            form.reset();
+            setEmployeeSearch('');
+        }
+    };
+
     return (
-        <form onSubmit={submit} className="space-y-4">
-            <div className="space-y-2">
-                <Label>Bulan</Label>
+        <Dialog open={open} onOpenChange={handleClose}>
+            <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+                <DialogHeader>
+                    <DialogTitle>Generate Payroll</DialogTitle>
 
-                <Select
-                    value={String(data.month)}
-                    onValueChange={(value) => setData('month', Number(value))}
-                >
-                    <SelectTrigger className="w-full">
-                        <SelectValue placeholder="Pilih bulan" />
-                    </SelectTrigger>
+                    <DialogDescription>Tentukan periode dan karyawan yang akan diproses.</DialogDescription>
+                </DialogHeader>
 
-                    <SelectContent>
-                        {months.map((month) => (
-                            <SelectItem
-                                key={month.value}
-                                value={String(month.value)}
+                <form onSubmit={handleSubmit} className="space-y-4">
+                    {/* Periode */}
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div className="space-y-1">
+                            <Label htmlFor="period_start">Periode Mulai</Label>
+
+                            <Input
+                                id="period_start"
+                                type="date"
+                                value={form.data.period_start}
+                                onChange={(e) => form.setData('period_start', e.target.value)}
+                                required
+                            />
+
+                            {form.errors.period_start && <p className="text-xs text-red-500">{form.errors.period_start}</p>}
+                        </div>
+
+                        <div className="space-y-1">
+                            <Label htmlFor="period_end">Periode Akhir</Label>
+
+                            <Input
+                                id="period_end"
+                                type="date"
+                                value={form.data.period_end}
+                                onChange={(e) => form.setData('period_end', e.target.value)}
+                                required
+                            />
+
+                            {form.errors.period_end && <p className="text-xs text-red-500">{form.errors.period_end}</p>}
+                        </div>
+                    </div>
+
+                    {/* Target Generate */}
+                    <div className="space-y-2">
+                        <Label htmlFor="scope">Generate Untuk</Label>
+
+                        <select
+                            id="scope"
+                            value={form.data.scope}
+                            onChange={(e) => {
+                                form.setData('scope', e.target.value as GenerateScope);
+                                form.setData('office_id', '');
+                                form.setData('employee_ids', []);
+                            }}
+                            className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                        >
+                            <option value="all">Semua Karyawan</option>
+                            <option value="office">Per Kantor</option>
+                            <option value="employees">Karyawan Tertentu</option>
+                        </select>
+                    </div>
+
+                    {/* Pilih Office */}
+                    {form.data.scope === 'office' && (
+                        <div className="space-y-1">
+                            <Label htmlFor="office_id">Pilih Kantor</Label>
+
+                            <select
+                                id="office_id"
+                                value={form.data.office_id}
+                                onChange={(e) => form.setData('office_id', e.target.value)}
+                                required
+                                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
                             >
-                                {month.label}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
-            </div>
+                                <option value="">Pilih kantor</option>
 
-            <div className="space-y-2">
-                <Label>Tahun</Label>
+                                {offices.map((office) => (
+                                    <option key={office.id} value={office.id}>
+                                        {office.name}
+                                    </option>
+                                ))}
+                            </select>
 
-                <Select
-                    value={String(data.year)}
-                    onValueChange={(value) => setData('year', Number(value))}
-                >
-                    <SelectTrigger className="w-full">
-                        <SelectValue placeholder="Pilih tahun" />
-                    </SelectTrigger>
+                            {form.errors.office_id && <p className="text-xs text-red-500">{form.errors.office_id}</p>}
+                        </div>
+                    )}
 
-                    <SelectContent>
-                        {years.map((year) => (
-                            <SelectItem key={year} value={String(year)}>
-                                {year}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
-            </div>
+                    {/* Pilih Karyawan */}
+                    {form.data.scope === 'employees' && (
+                        <div className="space-y-2">
+                            <div className="flex items-center justify-between">
+                                <Label>Pilih Karyawan</Label>
 
-            <div className="space-y-2">
-                <Label>Pilih Tanggal Merah (Opsional)</Label>
+                                <span className="text-xs text-muted-foreground">
+                                    {form.data.employee_ids.length} dipilih
+                                </span>
+                            </div>
 
-                <Popover>
-                    <PopoverTrigger asChild>
+                            <Input
+                                placeholder="Cari nama atau kode karyawan..."
+                                value={employeeSearch}
+                                onChange={(e) => setEmployeeSearch(e.target.value)}
+                            />
+
+                            <div className="max-h-56 space-y-1 overflow-y-auto rounded-md border p-2">
+                                {filteredEmployees.length > 0 ? (
+                                    filteredEmployees.map((employee) => (
+                                        <label
+                                            key={employee.id}
+                                            className="flex cursor-pointer items-center gap-2 rounded-md p-2 text-sm hover:bg-muted"
+                                        >
+                                            <input
+                                                type="checkbox"
+                                                checked={form.data.employee_ids.includes(employee.id)}
+                                                onChange={() => toggleEmployee(employee.id)}
+                                                className="h-4 w-4"
+                                            />
+
+                                            <div className="min-w-0">
+                                                <p className="truncate font-medium">{employee.name}</p>
+
+                                                <p className="text-xs text-muted-foreground">{employee.employee_code}</p>
+                                            </div>
+                                        </label>
+                                    ))
+                                ) : (
+                                    <p className="p-3 text-center text-xs text-muted-foreground">
+                                        Karyawan tidak ditemukan.
+                                    </p>
+                                )}
+                            </div>
+
+                            {form.errors.employee_ids && <p className="text-xs text-red-500">{form.errors.employee_ids}</p>}
+
+                            {form.errors['employee_ids.0'] && (
+                                <p className="text-xs text-red-500">{form.errors['employee_ids.0']}</p>
+                            )}
+                        </div>
+                    )}
+
+                    <div className="flex justify-end gap-2 border-t pt-4">
                         <Button
                             type="button"
                             variant="outline"
-                            className="w-full justify-start text-left"
+                            onClick={() => handleClose(false)}
+                            disabled={form.processing}
                         >
-                            {data.dates.length > 0
-                                ? `${data.dates.length} tanggal dipilih`
-                                : 'Pilih tanggal'}
+                            Batal
                         </Button>
-                    </PopoverTrigger>
 
-                    <PopoverContent className="w-auto p-0">
-                        <Calendar
-                            mode="multiple"
-                            selected={data.dates.map((d) => new Date(d))}
-                            onSelect={(dates) => {
-                                setData(
-                                    'dates',
-                                    (dates || []).map((date) =>
-                                        format(date, 'yyyy-MM-dd'),
-                                    ),
-                                );
-                            }}
-                        />
-                    </PopoverContent>
-                </Popover>
-
-                {data.dates.length > 0 && (
-                    <div className="text-xs text-red-500">
-                        {data.dates.join(' || ')}
+                        <Button
+                            type="submit"
+                            disabled={
+                                form.processing ||
+                                (form.data.scope === 'office' && !form.data.office_id) ||
+                                (form.data.scope === 'employees' && form.data.employee_ids.length === 0)
+                            }
+                        >
+                            {form.processing ? 'Memproses...' : 'Generate Payroll'}
+                        </Button>
                     </div>
-                )}
-            </div>
-
-            <Button
-                type="submit"
-                disabled={processing}
-                className="w-full cursor-pointer"
-            >
-                {processing ? 'Generating...' : 'Generate Payroll'}
-            </Button>
-        </form>
+                </form>
+            </DialogContent>
+        </Dialog>
     );
 }

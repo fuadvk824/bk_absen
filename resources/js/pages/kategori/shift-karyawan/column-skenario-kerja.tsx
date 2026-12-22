@@ -6,7 +6,7 @@ import { route } from 'ziggy-js';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { Shift } from '@/types/kategori-masterdata/shiftList';
+import { Shift } from '@/types/kategori/shiftList';
 import {
     AlertDialog,
     AlertDialogAction,

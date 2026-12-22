@@ -44,7 +44,7 @@ class EmployeeController extends Controller
                 'status' => $request->status,
                 'perPage' => $perPage,
             ],
-            'totalEmployees' => Employee::count(),
+            'totalEmployees' => Employee::whereIn('status', ['kontrak', 'magang'])->count(),
             'positions' => Position::select(['id', 'name'])->get(),
             'departments' => Department::select(['id', 'name'])->get(),
             'offices' => Office::select(['id', 'name'])->get(),
@@ -152,7 +152,7 @@ class EmployeeController extends Controller
         return redirect()->route('employee.index')->with('success', 'Data karyawan berhasil diperbarui');
     }
 
-    function isValidEmailDomain( $email)
+    function isValidEmailDomain($email)
     {
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return false;

@@ -1,4 +1,3 @@
-
 import { Head, router } from '@inertiajs/react';
 import { route } from 'ziggy-js';
 import type { VisibilityState } from '@tanstack/react-table';
@@ -17,10 +16,7 @@ import type { AttendanceSyncLog } from '@/types/type-table/attendance-sync-log';
 import { columnAttendanceSyncLogs } from './column';
 import { useTableActions } from '@/lib/useTableAction';
 
-import {
-    FileSpreadsheet,
-    RefreshCw,
-} from 'lucide-react';
+import { FileSpreadsheet, RefreshCw } from 'lucide-react';
 
 interface Props {
     logs: {
@@ -31,17 +27,18 @@ interface Props {
     filters: {
         search?: string;
         perPage?: number;
+        date?: string;
     };
 }
 
 export default function Index({ logs, filters }: Props) {
-    const [columnVisibility, setColumnVisibility] =
-        useState<VisibilityState>({});
+    const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
 
     const [isRefreshing, setIsRefreshing] = useState(false);
 
     const allColumns = [
         'employee_id',
+        'employee_name',
         'attendance_type',
         'attendance_at',
         'error_stage',
@@ -52,10 +49,10 @@ export default function Index({ logs, filters }: Props) {
         'status',
         'created_at',
     ];
-
     const [localFilters, setLocalFilters] = useState({
         search: filters.search ?? '',
         perPage: filters.perPage ?? 10,
+        date: filters.date ?? '',
     });
 
     const { handleFilterChange, handleExport } = useTableActions({
@@ -65,9 +62,7 @@ export default function Index({ logs, filters }: Props) {
         allColumns,
     });
 
-    const searchTimeout = useRef<ReturnType<typeof setTimeout> | null>(
-        null
-    );
+    const searchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const handleSearchChange = (value: string) => {
         setLocalFilters((prev) => ({
@@ -91,7 +86,7 @@ export default function Index({ logs, filters }: Props) {
                 },
                 setLocalFilters,
                 'search',
-                value
+                value,
             );
         }, 500);
     };
@@ -110,6 +105,7 @@ export default function Index({ logs, filters }: Props) {
         const defaultFilters = {
             search: '',
             perPage: 10,
+            date: '',
         };
 
         setLocalFilters(defaultFilters);
@@ -120,7 +116,7 @@ export default function Index({ logs, filters }: Props) {
             {
                 replace: true,
                 onFinish: () => setIsRefreshing(false),
-            }
+            },
         );
     };
 
@@ -136,32 +132,16 @@ export default function Index({ logs, filters }: Props) {
             <Head title="Attendance Sync Logs" />
 
             <div className="space-y-4 p-5">
-
-                {/* Header */}
                 <div className="flex items-center justify-between">
                     <h1 className="text-xl font-semibold">
-                        <span className="hidden sm:inline">
-                            Data
-                        </span>{' '}
-                        Attendance Sync Logs
+                        <span className="hidden sm:inline">Data</span> Attendance Sync Logs
                     </h1>
 
                     <div className="flex gap-2">
+                        <Button variant="outline" onClick={handleResetFilters} className="cursor-pointer">
+                            <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
 
-                        <Button
-                            variant="outline"
-                            onClick={handleResetFilters}
-                            className="cursor-pointer"
-                        >
-                            <RefreshCw
-                                className={`h-4 w-4 ${
-                                    isRefreshing ? 'animate-spin' : ''
-                                }`}
-                            />
-
-                            <span className="hidden sm:block">
-                                Refresh
-                            </span>
+                            <span className="hidden sm:block">Refresh</span>
                         </Button>
 
                         <Button
@@ -171,35 +151,40 @@ export default function Index({ logs, filters }: Props) {
                         >
                             <FileSpreadsheet className="h-4 w-4" />
 
-                            <span className="hidden sm:block">
-                                Export
-                            </span>
+                            <span className="hidden sm:block">Export</span>
                         </Button>
-
                     </div>
                 </div>
 
-                {/* Filters */}
                 <div className="grid grid-cols-1 gap-3 rounded-xl border p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-
                     <div className="space-y-1">
-                        <Label className="text-[11px]">
-                            Pencarian
-                        </Label>
+                        <Label className="text-[11px]">Pencarian</Label>
 
                         <Input
                             placeholder="Cari error, employee ID, report ID (min. 3 huruf)..."
                             value={localFilters.search}
-                            onChange={(e) =>
-                                handleSearchChange(e.target.value)
-                            }
+                            onChange={(e) => handleSearchChange(e.target.value)}
                             className="h-7 p-4 placeholder:text-xs"
                         />
                     </div>
+                    <div className="space-y-1">
+                        <Label className="text-[11px]">Tanggal Dibuat</Label>
 
+                        <div className="relative">
+                            <Input
+                                type="date"
+                                value={localFilters.date}
+                                onChange={(e) => {
+                                    const value = e.target.value;
+
+                                    handleFilterChange(localFilters, setLocalFilters, 'date', value);
+                                }}
+                                className="h-7 p-4 text-xs"
+                            />
+                        </div>
+                    </div>
                 </div>
 
-                {/* Table */}
                 <DataTable<AttendanceSyncLog>
                     columns={columnAttendanceSyncLogs}
                     data={logs.data}
@@ -207,16 +192,8 @@ export default function Index({ logs, filters }: Props) {
                     columnVisibility={columnVisibility}
                     onColumnVisibilityChange={setColumnVisibility}
                     perPage={localFilters.perPage}
-                    onPerPageChange={(value) =>
-                        handleFilterChange(
-                            localFilters,
-                            setLocalFilters,
-                            'perPage',
-                            value
-                        )
-                    }
+                    onPerPageChange={(value) => handleFilterChange(localFilters, setLocalFilters, 'perPage', value)}
                 />
-
             </div>
         </AppLayout>
     );

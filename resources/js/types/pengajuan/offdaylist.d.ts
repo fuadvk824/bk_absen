@@ -27,6 +27,7 @@ export interface OffdayList {
     request_dates: string[];
     total_requests: number;
     since: string | null;
+    reason: string | null;
 
     status: OffdayStatus;
     request_details: OffdayRequestDetail[];

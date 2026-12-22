@@ -12,7 +12,7 @@ import type { PaginationMeta } from '@/types/pagination';
 import { useTableActions } from '@/lib/useTableAction';
 import { Label } from '@/components/ui/label';
 import { BriefcaseConveyorBelt, FileSpreadsheet, RefreshCw } from 'lucide-react';
-import { LeaveList } from '@/types/kategori-masterdata/leaveList';
+import { LeaveList } from '@/types/kategori/leaveList';
 import { columnLeaves } from './column-leave';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 

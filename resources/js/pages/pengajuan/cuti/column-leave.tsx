@@ -21,6 +21,7 @@ import { router } from '@inertiajs/react';
 import { route } from 'ziggy-js';
 
 import { LeaveSubmitList } from '@/types/pengajuan/leavesubmitList';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 type ApprovalStatus = 'approved' | 'rejected';
 
@@ -94,15 +95,68 @@ export const columnLeave = (
             );
         },
     },
-    {
-        accessorKey: 'reason_reject',
-        header: 'Alasan Ditolak',
-        cell: ({ row }) => (
-            <div className="max-w-56 truncate">
-                {row.getValue('reason_reject') ?? '-'}
-            </div>
-        ),
+  {
+    accessorKey: 'reason',
+    header: 'Alasan Cuti',
+    cell: ({ row }) => {
+        const reason = row.original.reason;
+
+        if (!reason) {
+            return <span className="text-xs text-muted-foreground">-</span>;
+        }
+
+        return (
+            <TooltipProvider delayDuration={200}>
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <div className="max-w-56 cursor-help truncate text-xs">
+                            {reason}
+                        </div>
+                    </TooltipTrigger>
+
+                    <TooltipContent
+                        side="top"
+                        align="start"
+                        className="max-w-md wrap-break-word"
+                    >
+                        <p className="text-xs leading-relaxed">{reason}</p>
+                    </TooltipContent>
+                </Tooltip>
+            </TooltipProvider>
+        );
     },
+},
+{
+    accessorKey: 'reason_reject',
+    header: 'Alasan Ditolak',
+    cell: ({ row }) => {
+        const reason = row.original.reason_reject;
+
+        if (!reason) {
+            return <span className="text-xs text-muted-foreground">-</span>;
+        }
+
+        return (
+            <TooltipProvider delayDuration={200}>
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <div className="max-w-56 cursor-help truncate text-xs">
+                            {reason}
+                        </div>
+                    </TooltipTrigger>
+
+                    <TooltipContent
+                        side="top"
+                        align="start"
+                        className="max-w-md wrap-break-word"
+                    >
+                        <p className="text-xs leading-relaxed">{reason}</p>
+                    </TooltipContent>
+                </Tooltip>
+            </TooltipProvider>
+        );
+    },
+},
     {
         id: 'actions',
         header: 'Action',

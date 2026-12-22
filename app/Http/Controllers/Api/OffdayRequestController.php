@@ -532,6 +532,10 @@ class OffdayRequestController extends Controller
                     'Tidak ada perubahan jadwal yang dapat diajukan.',
                 ], 422);
             }
+            logger([
+                'validated_reason' => $validated['reason'],
+                'requests' => $requests,
+            ]);
 
             OffdayRequest::insert($requests);
 

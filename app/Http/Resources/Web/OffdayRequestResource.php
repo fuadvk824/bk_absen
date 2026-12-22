@@ -63,6 +63,7 @@ class OffdayRequestResource extends JsonResource
 
             'period_start' => $this->period_start,
             'period_end' => $this->period_end,
+            'reason' => $this->reason,
 
             'since' => $this->since,
             'request_dates' => $requestDates,

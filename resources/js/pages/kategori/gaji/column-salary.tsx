@@ -19,7 +19,7 @@ import {
     AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 
-import { SalaryList } from '@/types/kategori-masterdata/salaryList';
+import { SalaryList } from '@/types/kategori/salaryList';
 import { formatRupiah } from '@/lib/formatRupiah';
 
 import { toast } from 'sonner';
@@ -45,7 +45,7 @@ const deleteSalary = (id: number) => {
 };
 
 export const columnSalary = (onEdit: (salary: SalaryList) => void): ColumnDef<SalaryList>[] => [
-   {
+    {
         id: 'nomor',
         header: () => <div className="flex w-10! items-center justify-center">No.</div>,
         cell: ({ row }) => <div className="w-10! text-center">{row.index + 1}.</div>,

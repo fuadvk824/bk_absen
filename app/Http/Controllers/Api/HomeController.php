@@ -219,6 +219,56 @@ class HomeController extends Controller
             $checkInTime = Carbon::now($timezone);
         }
 
+
+        /*
+|--------------------------------------------------------------------------
+| Koreksi data offline khusus Employee ID 91
+|--------------------------------------------------------------------------
+| Data Hive tersimpan dengan tanggal 5 Desember 2026 pukul 00:25,
+| padahal seharusnya check-in tanggal 24 Desember 2026 pukul 07:25.
+*/
+        if (
+            $employeeId === 91 &&
+            $request->filled('checkin_at') &&
+            $checkInTime->format('Y-m-d H:i') === '2026-12-05 00:25'
+        ) {
+            $checkInTime = Carbon::parse(
+                '2026-12-04 07:25:00',
+                $timezone
+            );
+
+            logger('Koreksi timestamp check-in offline', [
+                'employee_id' => $employeeId,
+                'original_time' => '2026-12-05 00:25',
+                'corrected_time' => $checkInTime->toDateTimeString(),
+            ]);
+        }
+
+        /*
+|--------------------------------------------------------------------------
+| Koreksi timestamp offline khusus Employee ID 60
+|--------------------------------------------------------------------------
+| Data Hive: 29 November 2026 pukul 00:59
+| Seharusnya: 29 November 2026 pukul 07:30
+*/
+        if (
+            $employeeId === 60 &&
+            $request->filled('checkin_at') &&
+            $checkInTime->format('Y-m-d H:i') === '2026-11-29 00:59'
+        ) {
+            $checkInTime = Carbon::parse(
+                '2026-11-29 07:30:00',
+                $timezone
+            );
+
+            logger('Koreksi timestamp check-in offline', [
+                'employee_id' => $employeeId,
+                'original_time' => '2026-11-29 00:59',
+                'corrected_time' => $checkInTime->toDateTimeString(),
+            ]);
+        }
+        /* coba tes */
+
         $todayDate = $checkInTime->toDateString();
 
         $scheduleDay = WorkScheduleDay::whereDate('work_date', $todayDate)

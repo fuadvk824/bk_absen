@@ -8,6 +8,8 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { OffdayList } from '@/types/pengajuan/offdaylist';
 
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+
 import {
     AlertDialog,
     AlertDialogAction,
@@ -143,6 +145,11 @@ export const columnOffday = ({
         cell: ({ row }) => <span className="font-medium">{row.original.employee_name}</span>,
     },
     {
+        accessorKey: 'office_name',
+        header: 'Kantor',
+        cell: ({ row }) => row.getValue('office_name') ?? '-',
+    },
+    {
         accessorKey: 'since',
         header: 'Tanggal Pengajuan',
         cell: ({ row }) => {
@@ -216,6 +223,32 @@ export const columnOffday = ({
                         );
                     })}
                 </div>
+            );
+        },
+    },
+
+    {
+        accessorKey: 'reason',
+        header: 'Alasan',
+        cell: ({ row }) => {
+            const reason = row.original.reason;
+
+            if (!reason) {
+                return <span className="text-xs text-muted-foreground">-</span>;
+            }
+
+            return (
+                <TooltipProvider delayDuration={200}>
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <div className="max-w-56 cursor-help truncate text-xs">{reason}</div>
+                        </TooltipTrigger>
+
+                        <TooltipContent side="top" align="start" className="max-w-md wrap-break-word">
+                            <p className="text-xs leading-relaxed">{reason}</p>
+                        </TooltipContent>
+                    </Tooltip>
+                </TooltipProvider>
             );
         },
     },

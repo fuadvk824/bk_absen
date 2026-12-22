@@ -13,6 +13,7 @@ use App\Http\Controllers\Web\EasterEggViewController;
 use App\Http\Controllers\Web\EmployeeBroadcastController;
 use App\Http\Controllers\Web\EmployeeController;
 use App\Http\Controllers\Web\ExportController;
+use App\Http\Controllers\Web\HolidayController;
 use App\Http\Controllers\Web\LeaveController;
 use App\Http\Controllers\Web\LeaveSubmitController;
 use App\Http\Controllers\Web\LetterController;
@@ -24,6 +25,7 @@ use App\Http\Controllers\Web\OvertimeController;
 use App\Http\Controllers\Web\OvertimeRateController;
 use App\Http\Controllers\Web\PayrollController;
 use App\Http\Controllers\Web\PositionController;
+use App\Http\Controllers\Web\ReimbursementController;
 use App\Http\Controllers\Web\SalaryController;
 use App\Http\Controllers\Web\ShiftController;
 use App\Http\Controllers\Web\WorkScheduleController;
@@ -190,12 +192,14 @@ Route::middleware(['auth', 'verified', 'role:super-admin|admin'])->group(functio
     Route::prefix('payroll')
         ->name('payroll.')
         ->group(function () {
-            Route::get('/', [PayrollController::class, 'index'])->name('index');
-            Route::post('/generate', [PayrollController::class, 'generate'])->name('generate');
-            Route::get('/{payroll}', [PayrollController::class, 'show'])->name('show');
-            Route::patch('/{payroll}/lock', [PayrollController::class, 'lock'])->name('lock');
-            Route::get('/{payroll}/pdf', [PayrollController::class, 'pdf'])->name('pdf');
+
+            Route::get('/', [PayrollController::class,  'index',])->name('index');
+            Route::post('/generate', [PayrollController::class,  'generate',])->name('generate');
+            Route::get('/{payroll}', [PayrollController::class,    'show',])->name('show');
+            Route::get('/{payroll}/pdf', [PayrollController::class,   'pdf',])->name('pdf');
+            Route::patch('/{payroll}/lock', [PayrollController::class,  'lock',])->name('lock');
         });
+
 
     Route::prefix('salary')
         ->name('salary.')
@@ -290,6 +294,24 @@ Route::middleware(['auth', 'verified', 'role:super-admin|admin'])->group(functio
             Route::get('/create', 'create')->name('create');
             Route::post('/', 'store')->name('store');
             Route::get('/{campaign}', 'show')->name('show');
+        });
+
+    Route::prefix('holiday')
+        ->name('holiday.')
+        ->group(function () {
+            Route::get('/', [HolidayController::class, 'index'])->name('index');
+            Route::post('/store', [HolidayController::class, 'store'])->name('store');
+            Route::put('/{holiday}', [HolidayController::class, 'update'])->name('update');
+            Route::delete('/{holiday}', [HolidayController::class, 'destroy'])->name('destroy');
+        });
+
+    Route::prefix('reimbursement')
+        ->name('reimbursement.')
+        ->group(function () {
+            Route::get('/', [ReimbursementController::class, 'index'])->name('index');
+            Route::post('/store', [ReimbursementController::class, 'store'])->name('store');
+            Route::put('/{reimbursement}', [ReimbursementController::class, 'update'])->name('update');
+            Route::delete('/{reimbursement}', [ReimbursementController::class, 'destroy'])->name('destroy');
         });
 
     Route::middleware(['auth', 'role:super-admin'])

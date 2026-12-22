@@ -11,7 +11,7 @@ import AppLayout from '@/layouts/app-layout';
 import type { PaginationMeta } from '@/types/pagination';
 import { useTableActions } from '@/lib/useTableAction';
 import { route } from 'ziggy-js';
-import type { Shift } from '@/types/kategori-masterdata/shiftList';
+import type { Shift } from '@/types/kategori/shiftList';
 import { columnSkenarioKerja } from './column-skenario-kerja';
 import { AlarmClockPlus, FileSpreadsheet, RefreshCw } from 'lucide-react';
 

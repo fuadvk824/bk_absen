@@ -1,4 +1,5 @@
 import type { ColumnDef } from '@tanstack/react-table';
+import { Badge } from '@/components/ui/badge';
 import type { AttendanceDevice } from '@/types/type-table/attendance-device';
 
 export const columnAttendanceDevice: ColumnDef<AttendanceDevice>[] = [
@@ -18,8 +19,26 @@ export const columnAttendanceDevice: ColumnDef<AttendanceDevice>[] = [
         cell: ({ row }) => row.original.office_name,
     },
     {
-        accessorKey: 'device',
-        header: 'Device',
-        cell: ({ row }) => <span className="text-xs text-muted-foreground">{row.original.device}</span>,
+        accessorKey: 'platform',
+        header: 'Platform',
+        cell: ({ row }) => {
+            const platform = row.original.platform;
+
+            return (
+                <Badge variant={platform === 'APK' ? 'default' : platform === 'PWA' ? 'secondary' : 'destructive'}>
+                    {platform}
+                </Badge>
+            );
+        },
+    },
+    {
+        accessorKey: 'version',
+        header: 'Versi Aplikasi',
+        cell: ({ row }) => <span className="text-xs font-medium text-muted-foreground">{row.original.version}</span>,
+    },
+    {
+        accessorKey: 'tanggal',
+        header: 'Absensi Terakhir',
+        cell: ({ row }) => <span className="text-xs text-muted-foreground">{row.original.tanggal}</span>,
     },
 ];

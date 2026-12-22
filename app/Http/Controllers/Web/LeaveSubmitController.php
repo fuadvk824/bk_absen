@@ -12,6 +12,7 @@ use App\Models\LeaveBalance;
 use App\Models\LeaveCategory;
 use App\Models\Office;
 use App\Services\NotificationService;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -92,6 +93,10 @@ class LeaveSubmitController extends Controller
         ]);
 
         DB::transaction(function () use ($request, $leavesubmit) {
+            $leavesubmit = Leave::whereKey($leavesubmit->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
             $oldStatus = $leavesubmit->status;
             $newStatus = $request->status;
 
@@ -99,31 +104,39 @@ class LeaveSubmitController extends Controller
                 return;
             }
 
-            $balance = LeaveBalance::where([
-                'employee_id' => $leavesubmit->employee_id,
-                'leave_category_id' => $leavesubmit->leave_categories_id,
-                'year' => now()->year,
-            ])->first();
+            $leaveYear = Carbon::parse($leavesubmit->start_date)->year;
 
-            if (!$balance) {
-                throw new \Exception('Leave balance tidak ditemukan');
-            }
+            if ($oldStatus === 'approved' || $newStatus === 'approved') {
+                $balance = LeaveBalance::where([
+                    'employee_id' => $leavesubmit->employee_id,
+                    'leave_category_id' => $leavesubmit->leave_categories_id,
+                    'year' => $leaveYear,
+                ])
+                    ->lockForUpdate()
+                    ->first();
 
-            if ($newStatus === 'approved') {
-                if ($leavesubmit->total_days > $balance->remaining_days) {
-                    throw new \Exception('Sisa cuti tidak mencukupi');
+                if (!$balance) {
+                    throw new \Exception(
+                        "Leave balance tahun {$leaveYear} tidak ditemukan."
+                    );
                 }
 
-                $balance->used_days += $leavesubmit->total_days;
-                $balance->remaining_days -= $leavesubmit->total_days;
-            }
+                if ($oldStatus !== 'approved' && $newStatus === 'approved') {
+                    if ($leavesubmit->total_days > $balance->remaining_days) {
+                        throw new \Exception('Sisa cuti tidak mencukupi.');
+                    }
 
-            if ($oldStatus === 'approved' && $newStatus === 'rejected') {
-                $balance->used_days -= $leavesubmit->total_days;
-                $balance->remaining_days += $leavesubmit->total_days;
-            }
+                    $balance->used_days += $leavesubmit->total_days;
+                    $balance->remaining_days -= $leavesubmit->total_days;
+                }
 
-            $balance->save();
+                if ($oldStatus === 'approved' && $newStatus !== 'approved') {
+                    $balance->used_days -= $leavesubmit->total_days;
+                    $balance->remaining_days += $leavesubmit->total_days;
+                }
+
+                $balance->save();
+            }
 
             $leavesubmit->update([
                 'status' => $newStatus,
@@ -144,7 +157,8 @@ class LeaveSubmitController extends Controller
                         : 'Pengajuan Cuti Ditolak',
                     message: $approved
                         ? 'Pengajuan cuti Anda telah disetujui.'
-                        : ($leavesubmit->reason_reject ?: 'Mohon maaf, pengajuan cuti Anda telah ditolak.'),
+                        : ($leavesubmit->reason_reject
+                            ?: 'Mohon maaf, pengajuan cuti Anda telah ditolak.'),
                     category: NotificationCategory::LEAVE,
                     priority: NotificationPriority::NORMAL,
                 );

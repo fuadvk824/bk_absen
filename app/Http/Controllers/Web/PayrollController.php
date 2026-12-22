@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Web\PayrollResource;
 use App\Models\Attendance;
+use App\Models\Employee;
 use App\Models\Office;
 use App\Models\Payroll;
 use App\Services\GeneratePayrollService;
@@ -16,203 +17,271 @@ class PayrollController extends Controller
 {
     public function index(Request $request)
     {
-        $perPage = $request->get('perPage', 10);
+        $perPage = $request->integer('perPage', 10);
 
         $payrolls = Payroll::query()
-            ->with(['employee.department', 'employee.position', 'items.source'])
-            ->when($request->search, function ($q) use ($request) {
-                $q->whereHas('employee', function ($employee) use ($request) {
-                    $employee->where('name', 'like', '%' . $request->search . '%');
+            ->with([
+                'employee.department',
+                'employee.position',
+                'employee.office',
+                'items.source',
+            ])
+
+            ->when($request->filled('search'), function ($q) use ($request) {
+                $search = $request->search;
+
+                $q->whereHas('employee', function ($employee) use ($search) {
+                    $employee->where('name', 'like', "%{$search}%")
+                        ->orWhere('employee_code', 'like', "%{$search}%");
                 });
             })
-            ->when($request->office_id, function ($q) use ($request) {
+
+            ->when($request->filled('office_id'), function ($q) use ($request) {
                 $q->whereHas('employee', function ($employee) use ($request) {
                     $employee->where('office_id', $request->office_id);
                 });
             })
-            ->when($request->status, fn($q) => $q->where('is_locked', $request->status))
-            ->when($request->month, function ($q) use ($request) {
-                $q->where('month', $request->month);
+
+            ->when($request->filled('status'), function ($q) use ($request) {
+                $q->where('is_locked', $request->status);
             })
-            ->when($request->year, function ($q) use ($request) {
-                $q->where('year', $request->year);
+
+            ->when($request->filled('period_start'), function ($q) use ($request) {
+                $q->whereDate(
+                    'period_start',
+                    $request->period_start
+                );
             })
-            ->latest()
+
+            ->when($request->filled('period_end'), function ($q) use ($request) {
+                $q->whereDate(
+                    'period_end',
+                    $request->period_end
+                );
+            })
+
+            ->latest('period_end')
+            ->latest('id')
             ->paginate($perPage)
             ->withQueryString();
+        $offices = Office::query()
+            ->select('id', 'name')
+            ->orderBy('name')
+            ->get();
+
+        $employees = Employee::query()
+            ->select('id', 'employee_code', 'name', 'office_id')
+            ->whereIn('status', ['magang', 'kontrak'])
+            ->orderBy('name')
+            ->get();
 
         return Inertia::render('payroll/index', [
-            'payrolls' => PayrollResource::collection($payrolls)->response()->getData(true),
+            'payrolls' => PayrollResource::collection(
+                $payrolls
+            )->response()->getData(true),
+
             'filters' => [
                 'search' => $request->search,
-                'month' => $request->month,
-                'year' => $request->year,
+                'period_start' => $request->period_start,
+                'period_end' => $request->period_end,
                 'status' => $request->status,
                 'office_id' => $request->office_id,
                 'perPage' => $perPage,
             ],
-            'offices' => Office::select('id', 'name')->get(),
+
+            'offices' => $offices,
+            'employees' => $employees,
         ]);
     }
+
 
     public function generate(Request $request, GeneratePayrollService $service)
     {
-        $request->validate([
-            'month' => 'required|integer|min:1|max:12',
-            'year' => 'required|integer',
-            'dates' => 'nullable|array',
-            'dates.*' => 'date',
+        $validated = $request->validate([
+            'period_start' => ['required', 'date'],
+            'period_end' => [
+                'required',
+                'date',
+                'after_or_equal:period_start',
+            ],
+
+            'scope' => ['required', 'in:all,office,employees'],
+
+            'office_id' => [
+                'required_if:scope,office',
+                'nullable',
+                'exists:offices,id',
+            ],
+
+            'employee_ids' => [
+                'required_if:scope,employees',
+                'nullable',
+                'array',
+                'min:1',
+            ],
+
+            'employee_ids.*' => [
+                'integer',
+                'distinct',
+                'exists:employees,id',
+            ],
         ]);
 
-        $service->handle($request->month, $request->year, $request->dates ?? []);
+        $employeeIds = null;
 
-        return back()->with('success', 'Payroll berhasil digenerate');
+        if ($validated['scope'] === 'office') {
+            $employeeIds = Employee::query()
+                ->where('office_id', $validated['office_id'])
+                ->whereIn('status', ['magang', 'kontrak'])
+                ->pluck('id')
+                ->toArray();
+        }
+
+        if ($validated['scope'] === 'employees') {
+            $employeeIds = Employee::query()
+                ->whereIn('id', $validated['employee_ids'])
+                ->whereIn('status', ['magang', 'kontrak'])
+                ->pluck('id')
+                ->toArray();
+        }
+
+        if ($employeeIds !== null && empty($employeeIds)) {
+            return back()->with(
+                'error',
+                'Tidak ada karyawan yang memenuhi syarat untuk generate payroll.'
+            );
+        }
+
+        $result = $service->handle(
+            $validated['period_start'],
+            $validated['period_end'],
+            $employeeIds
+        );
+
+        return back()->with(
+            'success',
+            'Generate payroll selesai. Berhasil: ' .
+                count($result['generated']) .
+                ', dilewati: ' .
+                count($result['skipped'])
+        );
     }
 
+    /**
+     * Tandai payroll sudah dibayar.
+     */
     public function lock(Payroll $payroll)
     {
-        if ($payroll->is_locked == 'lunas') {
-            return back()->with('error', 'Payroll sudah dibayarkan');
+        if ($payroll->is_locked === 'lunas') {
+            return back()->with(
+                'error',
+                'Payroll sudah dibayarkan.'
+            );
         }
+
         $payroll->update([
             'is_locked' => 'lunas',
         ]);
 
-        return back()->with('success', 'Payroll berhasil ditandai sudah dibayar');
+        return back()->with(
+            'success',
+            'Payroll berhasil ditandai sudah dibayar.'
+        );
     }
 
+    /**
+     * Detail payroll.
+     */
     public function show(Payroll $payroll)
     {
-        $payroll->load(['employee.department', 'employee.position', 'items']);
+        $payroll->load([
+            'employee.department',
+            'employee.position',
+            'employee.office',
+            'items.source',
+        ]);
 
         return Inertia::render('payroll/show', [
             'payroll' => new PayrollResource($payroll),
         ]);
     }
+
+    /**
+     * Slip gaji.
+     */
     public function pdf(Payroll $payroll)
     {
         $payroll->load([
             'employee.department',
             'employee.position',
+            'employee.office',
             'items',
         ]);
 
-        $basicSalaryItem = $payroll->items
-            ->where('name', 'Gaji Harian')
-            ->first();
-
-        $holidayBonusTotal = $payroll->items
-            ->where('name', 'Bonus Tanggal Merah')
-            ->sum('amount');
-
-        $overtimeTotal = $payroll->items
-            ->where('name', 'Lembur')
-            ->sum('amount');
-
-        $latePenaltyTotal = $payroll->items
-            ->where('name', 'Denda Keterlambatan')
-            ->sum('amount');
-
-        $additions = collect();
-
-        if ($basicSalaryItem) {
-            $additions->push([
-                'name' => 'Gaji Harian',
-                'keterangan' => 'Total gaji dalam 1 bulan',
-                'amount' => $basicSalaryItem->amount,
+        $additions = $payroll->items
+            ->where('type', 'addition')
+            ->values()
+            ->map(fn($item) => [
+                'name' => $item->name,
+                'keterangan' => $item->keterangan,
+                'amount' => (float) $item->amount,
             ]);
-        }
 
-        if ($holidayBonusTotal > 0) {
-            $additions->push([
-                'name' => 'Bonus Tanggal Merah',
-                'keterangan' => 'Total bonus masuk hari libur',
-                'amount' => $holidayBonusTotal,
+        $deductions = $payroll->items
+            ->where('type', 'deduction')
+            ->values()
+            ->map(fn($item) => [
+                'name' => $item->name,
+                'keterangan' => $item->keterangan,
+                'amount' => (float) $item->amount,
             ]);
-        }
-
-        if ($overtimeTotal > 0) {
-            $additions->push([
-                'name' => 'Bonus Lembur',
-                'keterangan' => 'Total bonus lembur',
-                'amount' => $overtimeTotal,
-            ]);
-        }
-
-        $deductions = collect();
-
-        if ($latePenaltyTotal > 0) {
-            $deductions->push([
-                'name' => 'Denda Keterlambatan',
-                'keterangan' => 'Total denda keterlambatan',
-                'amount' => $latePenaltyTotal,
-            ]);
-        }
-
-        $periodStart = Carbon::create(
-            $payroll->year,
-            $payroll->month,
-            26
-        )
-            ->subMonth()
-            ->translatedFormat('d F Y');
-
-        $periodEnd = Carbon::create(
-            $payroll->year,
-            $payroll->month,
-            25
-        )->translatedFormat('d F Y');
 
         $totalWorkDays = Attendance::query()
             ->where('employee_id', $payroll->employee_id)
             ->whereBetween('tanggal', [
-                Carbon::create(
-                    $payroll->year,
-                    $payroll->month,
-                    26
-                )->subMonth()->toDateString(),
-
-                Carbon::create(
-                    $payroll->year,
-                    $payroll->month,
-                    25
-                )->toDateString(),
+                $payroll->period_start->toDateString(),
+                $payroll->period_end->toDateString(),
             ])
             ->count();
 
         return Inertia::render('payroll/slip-gaji', [
             'payroll' => [
                 'id' => $payroll->id,
-                'month' => $payroll->month,
-                'year' => $payroll->year,
-                'basic_salary' => $payroll->basic_salary,
-                'total_additions' => $payroll->total_additions,
-                'total_deductions' => $payroll->total_deductions,
-                'net_salary' => $payroll->net_salary,
+
+                'period_start' => $payroll->period_start
+                    ->translatedFormat('d F Y'),
+
+                'period_end' => $payroll->period_end
+                    ->translatedFormat('d F Y'),
+
+                'basic_salary' => (float) $payroll->basic_salary,
+
+                'total_additions' => (float) $payroll->total_additions,
+
+                'total_deductions' => (float) $payroll->total_deductions,
+
+                'net_salary' => (float) $payroll->net_salary,
+
+                'is_locked' => $payroll->is_locked,
             ],
 
             'employee' => [
                 'name' => $payroll->employee->name,
-                'employee_code' => $payroll->employee->employee_code,
-                'department' => $payroll->employee->department
-                    ? [
-                        'name' => $payroll->employee->department->name,
-                    ]
-                    : null,
 
-                'position' => $payroll->employee->position
-                    ? [
-                        'name' => $payroll->employee->position->name,
-                    ]
-                    : null,
+                'employee_code' => $payroll->employee->employee_code,
+
+                'office' => $payroll->employee->office?->name,
+
+                'department' => $payroll->employee->department?->name,
+
+                'position' => $payroll->employee->position?->name,
             ],
 
-            'additions' => $additions->values(),
-            'deductions' => $deductions->values(),
-            'periodStart' => $periodStart,
-            'periodEnd' => $periodEnd,
+            'additions' => $additions,
+
+            'deductions' => $deductions,
+
             'totalWorkDays' => $totalWorkDays,
         ]);
     }
- 
 }

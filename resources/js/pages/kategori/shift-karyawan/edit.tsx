@@ -1,7 +1,7 @@
 import { Head, useForm } from '@inertiajs/react';
 import { route } from 'ziggy-js';
 import AppLayout from '@/layouts/app-layout';
-import { Shift } from '@/types/kategori-masterdata/shiftList';
+import { Shift } from '@/types/kategori/shiftList';
 import ShiftForm from './form';
 import { toast } from 'sonner';
 

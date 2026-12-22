@@ -1,7 +1,7 @@
 import { Head, useForm } from '@inertiajs/react';
 import { route } from 'ziggy-js';
 import AppLayout from '@/layouts/app-layout';
-import { ShiftDetail } from '@/types/kategori-masterdata/shiftList';
+import { ShiftDetail } from '@/types/kategori/shiftList';
 import ShiftForm from './form';
 import { toast } from 'sonner';
 
@@ -36,11 +36,10 @@ export default function Create() {
         if (flash?.error) toast.error(flash.error);
     };
 
-
     const submit = (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         post(route('shift.store'), {
-           onSuccess: handleToast,
+            onSuccess: handleToast,
         });
     };
     return (

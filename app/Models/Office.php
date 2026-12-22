@@ -43,7 +43,10 @@ class Office extends Model
 
     public function holidays()
     {
-        return $this->hasMany(Holiday::class);
+        return $this->belongsToMany(
+            Holiday::class,
+            'holiday_offices'
+        )->withTimestamps();
     }
 
     public function businessUnit()
