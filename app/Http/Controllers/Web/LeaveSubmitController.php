@@ -7,6 +7,7 @@ use App\Enums\NotificationPriority;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Web\LeaveSubmitResource;
 use App\Models\BusinessUnit;
+use App\Models\Employee;
 use App\Models\Leave;
 use App\Models\LeaveBalance;
 use App\Models\LeaveCategory;
@@ -79,6 +80,140 @@ class LeaveSubmitController extends Controller
                 'file_name' => basename($relativePath),
             ],
         ]);
+    }
+
+    public function create()
+    {
+        $currentYear = now()->year;
+
+        return Inertia::render('pengajuan/cuti/create', [
+              'currentYear' => $currentYear,
+            'employees' => Employee::with([
+                'leaveBalances' => function ($query) use ($currentYear) {
+                    $query->where('year', $currentYear)
+                        ->where('remaining_days', '>', 0)
+                        ->with('leaveCategory:id,leave_name');
+                },
+            ])
+                ->select('id', 'name')
+                ->whereIn('status', ['magang', 'kontrak'])
+                ->orderBy('name')
+                ->get(),
+        ]);
+    }
+
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'employee_id' => [
+                'required',
+                'exists:employees,id',
+            ],
+
+            'leave_categories_id' => [
+                'required',
+                'exists:leave_categories,id',
+            ],
+
+            'submit' => [
+                'required',
+                'date',
+            ],
+
+            'start_date' => [
+                'required',
+                'date',
+                'after_or_equal:submit',
+            ],
+
+            'end_date' => [
+                'required',
+                'date',
+                'after_or_equal:start_date',
+            ],
+
+            'reason' => [
+                'nullable',
+                'string',
+                'max:2000',
+            ],
+
+            'file' => [
+                'nullable',
+                'file',
+                'mimes:pdf,jpg,jpeg,png,doc,docx',
+                'max:5120',
+            ],
+        ]);
+
+        $hasBalance = LeaveBalance::where('employee_id', $validated['employee_id'])
+            ->where('leave_category_id', $validated['leave_categories_id'])
+            ->where('year', now()->year)
+            ->where('remaining_days', '>', 0)
+            ->exists();
+
+        if (!$hasBalance) {
+            return back()->withErrors([
+                'leave_categories_id' => 'Karyawan tidak memiliki jatah cuti tersedia untuk tahun ini.',
+            ])->withInput();
+        }
+
+        $filePath = null;
+
+        try {
+            DB::transaction(function () use ($request, $validated, &$filePath) {
+                $startDate = Carbon::parse($validated['start_date']);
+                $endDate = Carbon::parse($validated['end_date']);
+
+                $totalDays = $startDate->diffInDays($endDate) + 1;
+
+                if ($request->hasFile('file')) {
+                    $file = $request->file('file');
+
+                    $fileName = time() . '_' . $file->getClientOriginalName();
+
+                    $filePath = $file->storeAs(
+                        'leave_files',
+                        $fileName,
+                        'public'
+                    );
+                }
+
+                Leave::create([
+                    'employee_id' => $validated['employee_id'],
+                    'leave_categories_id' => $validated['leave_categories_id'],
+                    'submit' => $validated['submit'],
+                    'start_date' => $validated['start_date'],
+                    'end_date' => $validated['end_date'],
+                    'total_days' => $totalDays,
+
+                    'file' => $filePath
+                        ? url('storage/' . $filePath)
+                        : null,
+
+                    'reason' => $validated['reason'] !== null
+                        ? ucfirst($validated['reason'])
+                        : null,
+
+                    'status' => 'pending',
+                ]);
+            });
+
+            return redirect()
+                ->route('leavesubmit.index')
+                ->with('success', 'Pengajuan cuti berhasil ditambahkan.');
+        } catch (\Throwable $e) {
+
+            if ($filePath) {
+                Storage::disk('public')->delete($filePath);
+            }
+
+            report($e);
+
+            return back()->withErrors([
+                'file' => 'Gagal menyimpan pengajuan cuti. Silakan coba kembali.',
+            ])->withInput();
+        }
     }
 
     public function updateStatus(Request $request, Leave $leavesubmit)

@@ -184,9 +184,27 @@ Route::middleware(['auth', 'verified', 'role:super-admin|admin'])->group(functio
         ->name('leavesubmit.')
         ->group(function () {
             Route::get('/', [LeaveSubmitController::class, 'index'])->name('index');
-            Route::patch('/{leavesubmit}/status', [LeaveSubmitController::class, 'updateStatus'])->name('updateStatus');
-            Route::get('/{leavesubmit}/file', [LeaveSubmitController::class, 'showFile'])
-                ->name('file');
+
+            Route::get('/create', [LeaveSubmitController::class, 'create'])
+                ->name('create');
+
+            Route::get('/employees/{employee}/leave-categories', [
+                LeaveSubmitController::class,
+                'getEmployeeLeaveCategories',
+            ])->name('employee.leaveCategories');
+
+            Route::post('/', [LeaveSubmitController::class, 'store'])
+                ->name('store');
+
+            Route::patch('/{leavesubmit}/status', [
+                LeaveSubmitController::class,
+                'updateStatus',
+            ])->name('updateStatus');
+
+            Route::get('/{leavesubmit}/file', [
+                LeaveSubmitController::class,
+                'showFile',
+            ])->name('file');
         });
 
     Route::prefix('payroll')

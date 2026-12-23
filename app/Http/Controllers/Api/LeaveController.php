@@ -131,25 +131,6 @@ class LeaveController extends Controller
                 $request->leave_categories_id
             );
 
-            // if ($category->reset === 'bulanan') {
-            //     if (
-            //         $start->year !== now()->year ||
-            //         $start->month !== now()->month ||
-            //         $end->year !== $start->year ||
-            //         $end->month !== $start->month
-            //     ) {
-            //         return response()->json([
-            //             'success' => false,
-            //             'message' => 'Pengajuan cuti bulanan hanya dapat dilakukan untuk bulan berjalan.',
-            //         ], 400);
-            //     }
-            // } elseif ($start->year !== now()->year || $end->year !== now()->year) {
-
-            //     return response()->json([
-            //         'success' => false,
-            //         'message' => 'Pengajuan cuti tahunan hanya dapat dilakukan untuk tahun berjalan.',
-            //     ], 400);
-            // }
             $period = $this->getLeavePeriod();
             if ($category->reset === 'bulanan') {
                 if (

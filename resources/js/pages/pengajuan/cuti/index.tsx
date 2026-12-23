@@ -1,4 +1,4 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import type { VisibilityState } from '@tanstack/react-table';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { route } from 'ziggy-js';
@@ -18,7 +18,7 @@ import { columnLeave } from './column-leave';
 
 import { LeaveSubmitList } from '@/types/pengajuan/leavesubmitList';
 
-import { CalendarIcon, FileSpreadsheet, RefreshCw } from 'lucide-react';
+import { CalendarIcon, FileSpreadsheet, Plus, RefreshCw } from 'lucide-react';
 import { format } from 'date-fns';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -38,10 +38,29 @@ import {
 import { CheckCheck, X } from 'lucide-react';
 import { toast } from 'sonner';
 
-interface Option {
+interface OfficeOption {
     id: number;
-    name?: string;
-    leave_name?: string;
+    name: string;
+}
+
+interface BusinessUnitOption {
+    id: number;
+    name: string;
+}
+
+interface LeaveCategoryOption {
+    id: number;
+    leave_name: string;
+}
+
+interface EmployeeOption {
+    id: number;
+    name: string;
+}
+
+interface EmployeeOption {
+    id: number;
+    name: string;
 }
 
 interface Props {
@@ -49,6 +68,7 @@ interface Props {
         data: LeaveSubmitList[];
         meta: PaginationMeta;
     };
+
     filters: {
         search?: string;
         office_id?: number;
@@ -59,12 +79,14 @@ interface Props {
         status?: string;
         perPage?: number;
     };
-    offices: Option[];
-    businessUnits: Option[];
-    leaveCategories: Option[];
+
+    offices: OfficeOption[];
+    businessUnits: BusinessUnitOption[];
+    leaveCategories: LeaveCategoryOption[];
+    employees: EmployeeOption[];
 }
 
-export default function Index({ leaves, filters, offices, businessUnits, leaveCategories }: Props) {
+export default function Index({ leaves, filters, offices, businessUnits, leaveCategories, employees }: Props) {
     const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
     const [isRefreshing, setIsRefreshing] = useState(false);
     const allColumns = ['employee_name', 'leave_category', 'start_date', 'end_date', 'total_days', 'file', 'status'];
@@ -215,6 +237,13 @@ export default function Index({ leaves, filters, offices, businessUnits, leaveCa
 
                         <Button variant="outline" disabled onClick={() => handleExport(columnVisibility)}>
                             <FileSpreadsheet className="h-4 w-4" /> <span className="hidden sm:block">Export</span>
+                        </Button>
+
+                        <Button asChild>
+                            <Link href={route('leavesubmit.create')}>
+                                <Plus className="h-4 w-4" />
+                                Pengajuan
+                            </Link>
                         </Button>
                     </div>
                 </div>
