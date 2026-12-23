@@ -19,6 +19,12 @@ class ResetMonthlyLeaveBalances extends Command
         $year = now()->year;
         $month = now()->month;
         $previousYear = $year - 1;
+        
+        $this->detectNewEligibleEmployees(
+            $quotaService,
+            $year,
+            $month
+        );
 
         $categories = LeaveCategory::where('reset', 'bulanan')->get();
 
@@ -78,7 +84,7 @@ class ResetMonthlyLeaveBalances extends Command
                         'leave_category_id' => $leave->id,
                         'year' => $year,
                     ]);
- 
+
                     $balance->month = $month;
                     $balance->total_quota = $quota;
                     $balance->used_days = 0;
@@ -94,5 +100,67 @@ class ResetMonthlyLeaveBalances extends Command
         );
 
         return self::SUCCESS;
+    }
+
+    private function detectNewEligibleEmployees(
+        LeaveQuotaService $quotaService,
+        int $year,
+        int $month
+    ): void {
+        $categories = LeaveCategory::whereIn('reset', [
+            'tahunan',
+            'bulanan',
+        ])->get();
+
+        Employee::query()
+            ->whereNotNull('tanggal_awal_kerja')
+            ->whereIn('status', ['kontrak', 'magang'])
+            ->chunkById(100, function ($employees) use (
+                $categories,
+                $quotaService,
+                $year,
+                $month
+            ) {
+                foreach ($employees as $employee) {
+                    foreach ($categories as $leave) {
+
+                        $periodMonth = $leave->reset === 'tahunan'
+                            ? 0
+                            : $month;
+
+                        $result = $quotaService->calculate(
+                            $employee,
+                            $leave,
+                            $year,
+                            $periodMonth
+                        );
+
+                        if (!$result['eligible']) {
+                            continue;
+                        }
+
+                        $exists = LeaveBalance::query()
+                            ->where('employee_id', $employee->id)
+                            ->where('leave_category_id', $leave->id)
+                            ->where('year', $year)
+                            ->where('month', $periodMonth)
+                            ->exists();
+
+                        if ($exists) {
+                            continue;
+                        }
+
+                        LeaveBalance::create([
+                            'employee_id' => $employee->id,
+                            'leave_category_id' => $leave->id,
+                            'year' => $year,
+                            'month' => $periodMonth,
+                            'total_quota' => $result['quota'],
+                            'used_days' => 0,
+                            'remaining_days' => $result['quota'],
+                        ]);
+                    }
+                }
+            });
     }
 }

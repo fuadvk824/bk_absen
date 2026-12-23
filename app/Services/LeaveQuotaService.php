@@ -34,6 +34,7 @@ class LeaveQuotaService
         $eligibleDate = $masaBaktiTerpenuhi->startOfMonth();
         $eligibleYear = $eligibleDate->year;
 
+
         if ($leave->reset === 'tahunan') {
 
             if ($year < $eligibleYear) {
@@ -46,8 +47,10 @@ class LeaveQuotaService
                 ];
             }
 
-            if ($year === $eligibleYear) {
-
+            if (
+                $year === $eligibleYear &&
+                $leave->leave_code === 'LVE001A'
+            ) {
                 $months = 13 - $eligibleDate->month;
 
                 $quota = (int) floor(
@@ -71,6 +74,7 @@ class LeaveQuotaService
                 'eligible_date' => $eligibleDate,
             ];
         }
+
 
         if ($leave->reset === 'bulanan') {
 
