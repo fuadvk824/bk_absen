@@ -15,7 +15,6 @@ class WorkScheduleController extends Controller
     public function mycalendar(Request $request)
     {
         $user = $request->user();
-
         $employee = Employee::where('user_id', $user->id)->first();
 
         if (!$employee) {

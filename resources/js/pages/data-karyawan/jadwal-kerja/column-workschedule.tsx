@@ -98,7 +98,6 @@ export const columnWorkSchedules = (
         });
     };
 
-
     const baseColumns: ColumnDef<WorkSchedule>[] = [
         {
             accessorKey: 'employee_name',
@@ -180,7 +179,7 @@ export const columnWorkSchedules = (
                                             setOpen(true);
                                         }}
                                     >
-                                        <SelectTrigger className="h-6 border border-black bg-white font-semibold cursor-pointer">
+                                        <SelectTrigger className="h-6 cursor-pointer border border-black bg-white font-semibold">
                                             <SelectValue placeholder="Set All" className="text-black" />
                                         </SelectTrigger>
 
@@ -265,10 +264,15 @@ export const columnWorkSchedules = (
                                         setOpen(true);
                                     }}
                                 >
-                                    <SelectTrigger className="h-6 bg-white cursor-pointer">
+                                    <SelectTrigger
+                                        className={`h-6 cursor-pointer hover:text-white ${
+                                            day.is_off
+                                                ? 'border-red-500 bg-red-100  hover:bg-red-500'
+                                                : 'bg-white hover:bg-black'
+                                        }`}
+                                    >
                                         <SelectValue />
                                     </SelectTrigger>
-
                                     <SelectContent>
                                         <SelectItem value="off">Libur</SelectItem>
 

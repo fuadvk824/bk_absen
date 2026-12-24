@@ -66,7 +66,6 @@ class HomeController extends Controller
 
     public function attendance(Request $request)
     {
-
         $today = Carbon::today()->toDateString();
         $employeeId = $request->user()->employee->id;
 
@@ -609,7 +608,7 @@ class HomeController extends Controller
         });
     }
 
-    private function getDeviceLabel(Request $request): ?string
+    private function getDeviceLabel(Request $request)
     {
         $prefix = $request->input('device');
 

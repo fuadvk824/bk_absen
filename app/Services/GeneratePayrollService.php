@@ -7,515 +7,698 @@ use App\Models\Employee;
 use App\Models\Holiday;
 use App\Models\Leave;
 use App\Models\Overtime;
+use App\Models\OvertimeRate;
 use App\Models\Payroll;
 use App\Models\PayrollItem;
 use App\Models\Reimbursement;
 use App\Models\Salary;
+
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 class GeneratePayrollService
 {
-    private const LATE_PENALTY_PER_HOUR = 10000;
-    private const WORKING_HOURS = 9;
-
+    /**
+     * Generate payroll berdasarkan periode dan pilihan karyawan.
+     *
+     * $employeeIds = null  : semua karyawan
+     * $employeeIds = [1,2] : karyawan tertentu
+     */
     public function handle(
         Carbon|string $periodStart,
         Carbon|string $periodEnd,
         ?array $employeeIds = null
     ): array {
+        $start = Carbon::parse($periodStart)->startOfDay();
+        $end = Carbon::parse($periodEnd)->startOfDay();
 
-        $periodStart = Carbon::parse($periodStart)->startOfDay();
-        $periodEnd = Carbon::parse($periodEnd)->endOfDay();
-
-        if ($periodStart->gt($periodEnd)) {
-            throw ValidationException::withMessages([
-                'period' => 'Tanggal awal periode tidak boleh melebihi tanggal akhir.',
-            ]);
+        if ($start->gt($end)) {
+            throw new \InvalidArgumentException(
+                'Tanggal awal periode tidak boleh melebihi tanggal akhir.'
+            );
         }
 
-        return DB::transaction(function () use (
-            $periodStart,
-            $periodEnd,
-            $employeeIds
-        ) {
+        $employees = Employee::query()
+            ->whereIn('status', ['magang', 'kontrak'])
+            ->when(
+                $employeeIds !== null,
+                fn ($query) => $query->whereIn('id', $employeeIds)
+            )
+            ->get();
 
-            $employees = Employee::query()
-                ->whereIn('status', ['magang', 'kontrak'])
-                ->when(
-                    $employeeIds !== null,
-                    fn($query) => $query->whereIn('id', $employeeIds)
-                )
-                ->orderBy('id')
-                ->get();
+        $generated = [];
+        $skipped = [];
 
-            $generated = 0;
-            $skipped = 0;
-
-            foreach ($employees as $employee) {
-
-                $exists = Payroll::where(
-                    'employee_id',
-                    $employee->id
-                )
-                    ->whereDate(
-                        'period_start',
-                        $periodStart->toDateString()
-                    )
-                    ->whereDate(
-                        'period_end',
-                        $periodEnd->toDateString()
-                    )
+        foreach ($employees as $employee) {
+            $result = DB::transaction(function () use (
+                $employee,
+                $start,
+                $end
+            ) {
+                // Cegah payroll ganda untuk karyawan dan periode yang sama.
+                $existingPayroll = Payroll::query()
+                    ->where('employee_id', $employee->id)
+                    ->whereDate('period_start', $start->toDateString())
+                    ->whereDate('period_end', $end->toDateString())
                     ->exists();
 
-                if ($exists) {
-                    $skipped++;
-                    continue;
+                if ($existingPayroll) {
+                    return [
+                        'status' => 'skipped',
+                        'employee' => $employee->name,
+                        'reason' => 'Payroll periode ini sudah tersedia.',
+                    ];
                 }
 
-                $salary = $this->getSalary(
+                $salary = $this->getEmployeeSalary($employee, $end);
+
+                if (!$salary) {
+                    return [
+                        'status' => 'skipped',
+                        'employee' => $employee->name,
+                        'reason' => 'Data gaji tidak ditemukan.',
+                    ];
+                }
+
+                $dailySalary = (float) $salary->daily_salary;
+                $bpjs = (float) ($salary->bpjs ?? 0);
+
+                // Ambil data selama periode payroll.
+                $attendances = Attendance::query()
+                    ->where('employee_id', $employee->id)
+                    ->whereBetween('tanggal', [
+                        $start->toDateString(),
+                        $end->toDateString(),
+                    ])
+                    ->get()
+                    ->keyBy(fn ($item) => Carbon::parse(
+                        $item->tanggal
+                    )->toDateString());
+
+                $leaves = Leave::query()
+                    ->where('employee_id', $employee->id)
+                    ->where('status', 'approved')
+                    ->whereDate('start_date', '<=', $end->toDateString())
+                    ->whereDate('end_date', '>=', $start->toDateString())
+                    ->get();
+
+                $holidays = $this->getEmployeeHolidays(
                     $employee,
-                    $periodEnd
+                    $start,
+                    $end
                 );
 
-                if (!$salary || !$salary->daily_salary) {
-                    $skipped++;
-                    continue;
-                }
+                // Basic salary hanya dari hari kerja yang dihadiri.
+                $basicSalary = 0;
 
-                $result = $this->calculateEmployeePayroll(
-                    $employee,
-                    $salary,
-                    $periodStart,
-                    $periodEnd
+                // Addition terpisah.
+                $leavePayments = [];
+                $holidayPayments = [];
+
+                // Deductions.
+                $lateDeduction = 0;
+                $earlyDeduction = 0;
+
+                /*
+                 * Hitung gaji harian.
+                 *
+                 * Normal:
+                 * - Hadir = basic salary
+                 * - Cuti approved tanpa absensi = leave addition
+                 *
+                 * Holiday 50:
+                 * - Hadir = basic salary + bonus 50%
+                 * - Tidak hadir = tidak dibayar
+                 *
+                 * Holiday 100:
+                 * - Hadir atau tidak = holiday addition 100%
+                 */
+                $period = CarbonPeriod::create(
+                    $start->copy(),
+                    $end->copy()
                 );
- 
-                if (!$result['has_payroll_data']) {
-                    $skipped++;
-                    continue;
+
+                foreach ($period as $date) {
+                    $dateString = $date->toDateString();
+
+                    $attendance = $attendances->get($dateString);
+
+                    $holiday = $holidays->get($dateString);
+
+                    /*
+                     * HOLIDAY TYPE 100
+                     *
+                     * Dibayar 100% meskipun tidak hadir.
+                     * Tidak dimasukkan ke basic salary.
+                     */
+                    if ($holiday && (string) $holiday->type === '100') {
+                        $this->addDailyPayment(
+                            $holidayPayments,
+                            $holiday,
+                            $dailySalary,
+                            'Gaji Hari Libur'
+                        );
+
+                        continue;
+                    }
+
+                    /*
+                     * HOLIDAY TYPE 50
+                     *
+                     * Jika hadir:
+                     * - Gaji normal masuk basic salary.
+                     * - Bonus 50% masuk holiday addition.
+                     *
+                     * Jika tidak hadir:
+                     * - Tidak mendapatkan pembayaran.
+                     */
+                    if ($holiday && (string) $holiday->type === '50') {
+                        if ($attendance) {
+                            $basicSalary += $dailySalary;
+
+                            $this->addDailyPayment(
+                                $holidayPayments,
+                                $holiday,
+                                $dailySalary * 0.5,
+                                'Bonus Hari Libur'
+                            );
+                        }
+
+                        // Cuti tidak dibayarkan pada holiday tipe 50.
+                        continue;
+                    }
+
+                    /*
+                     * HARI KERJA NORMAL
+                     *
+                     * Jika hadir, masuk basic salary.
+                     */
+                    if ($attendance) {
+                        $basicSalary += $dailySalary;
+                        continue;
+                    }
+
+                    /*
+                     * Jika tidak hadir tetapi ada cuti approved,
+                     * pembayaran dibuat sebagai payroll_item addition.
+                     */
+                    $approvedLeave = $this->findApprovedLeave(
+                        $leaves,
+                        $date
+                    );
+
+                    if ($approvedLeave) {
+                        $leaveId = $approvedLeave->id;
+
+                        if (!isset($leavePayments[$leaveId])) {
+                            $leavePayments[$leaveId] = [
+                                'leave' => $approvedLeave,
+                                'amount' => 0,
+                                'dates' => [],
+                            ];
+                        }
+
+                        $leavePayments[$leaveId]['amount'] += $dailySalary;
+
+                        $leavePayments[$leaveId]['dates'][] = $dateString;
+                    }
                 }
 
+                /*
+                 * Hitung denda keterlambatan dan pulang cepat.
+                 */
+                foreach ($attendances as $attendance) {
+                    $lateAmount = $this->calculateLatePenalty(
+                        $attendance
+                    );
+
+                    if ($lateAmount > 0) {
+                        $lateDeduction += $lateAmount;
+                    }
+
+                    $earlyAmount = $this->calculateEarlyPenalty(
+                        $attendance,
+                        $dailySalary,
+                        Carbon::parse($attendance->tanggal)->toDateString()
+                    );
+
+                    if ($earlyAmount > 0) {
+                        $earlyDeduction += $earlyAmount;
+                    }
+                }
+
+                /*
+                 * Ambil overtime approved yang belum dialokasikan
+                 * ke payroll.
+                 */
+                $overtimes = Overtime::query()
+                    ->where('employee_id', $employee->id)
+                    ->where('status', 'approved')
+                    ->where('is_paid', false)
+                    ->whereBetween('date', [
+                        $start->toDateString(),
+                        $end->toDateString(),
+                    ])
+                    ->lockForUpdate()
+                    ->get();
+
+                $overtimeRates = OvertimeRate::query()
+                    ->whereIn(
+                        'id',
+                        $overtimes->pluck('overtime_rate_id')->unique()
+                    )
+                    ->get()
+                    ->keyBy('id');
+
+                /*
+                 * Ambil reimbursement approved yang belum
+                 * dialokasikan ke payroll.
+                 */
+                $reimbursements = Reimbursement::query()
+                    ->where('employee_id', $employee->id)
+                    ->where('status', 'approved')
+                    ->where('is_paid', false)
+                    ->whereBetween('date', [
+                        $start->toDateString(),
+                        $end->toDateString(),
+                    ])
+                    ->lockForUpdate()
+                    ->get();
+
+                /*
+                 * Hitung total overtime.
+                 */
+                $overtimeTotal = 0;
+                $overtimeItems = [];
+
+                foreach ($overtimes as $overtime) {
+                    $rate = $overtimeRates->get(
+                        $overtime->overtime_rate_id
+                    );
+
+                    if (!$rate) {
+                        continue;
+                    }
+
+                    $hours = $this->calculateOvertimeHours($overtime);
+
+                    if ($hours <= 0) {
+                        continue;
+                    }
+
+                    $amount = $hours * (float) $rate->rate_per_hour;
+
+                    if ($amount <= 0) {
+                        continue;
+                    }
+
+                    $overtimeTotal += $amount;
+
+                    $overtimeItems[] = [
+                        'model' => $overtime,
+                        'hours' => $hours,
+                        'amount' => $amount,
+                        'rate' => (float) $rate->rate_per_hour,
+                    ];
+                }
+
+                /*
+                 * Hitung reimbursement.
+                 */
+                $reimbursementTotal = (float) $reimbursements->sum(
+                    'amount'
+                );
+
+                /*
+                 * Hitung total addition.
+                 */
+                $leaveTotal = collect($leavePayments)->sum('amount');
+
+                $holidayTotal = collect($holidayPayments)->sum('amount');
+
+                $totalAdditions =
+                    $leaveTotal +
+                    $holidayTotal +
+                    $overtimeTotal +
+                    $reimbursementTotal;
+
+                /*
+                 * Hitung total deduction.
+                 */
+                $totalDeductions =
+                    $bpjs +
+                    $lateDeduction +
+                    $earlyDeduction;
+
+                /*
+                 * Jika benar-benar tidak ada komponen payroll,
+                 * tidak perlu membuat payroll kosong.
+                 */
+                if (
+                    $basicSalary <= 0 &&
+                    $totalAdditions <= 0 &&
+                    $totalDeductions <= 0
+                ) {
+                    return [
+                        'status' => 'skipped',
+                        'employee' => $employee->name,
+                        'reason' => 'Tidak ada data payroll.',
+                    ];
+                }
+
+                /*
+                 * Net salary.
+                 */
+                $netSalary = $basicSalary
+                    + $totalAdditions
+                    - $totalDeductions;
+
+                /*
+                 * Simpan payroll utama.
+                 */
                 $payroll = Payroll::create([
                     'employee_id' => $employee->id,
-                    'period_start' => $periodStart->toDateString(),
-                    'period_end' => $periodEnd->toDateString(),
-                    'basic_salary' => $result['basic_salary'],
-                    'total_additions' => $result['total_additions'],
-                    'total_deductions' => $result['total_deductions'],
-                    'net_salary' => $result['net_salary'],
+                    'period_start' => $start->toDateString(),
+                    'period_end' => $end->toDateString(),
+
+                    'basic_salary' => $basicSalary,
+                    'total_additions' => $totalAdditions,
+                    'total_deductions' => $totalDeductions,
+                    'net_salary' => $netSalary,
+
                     'is_locked' => 'bayar',
                 ]);
 
-                foreach ($result['items'] as $item) {
-                    $payroll->items()->create($item);
+                /*
+                 * ==========================================
+                 * ADDITION: CUTI APPROVED
+                 * ==========================================
+                 */
+                foreach ($leavePayments as $payment) {
+                    $dates = implode(', ', $payment['dates']);
+
+                    $this->createPayrollItem(
+                        $payroll,
+                        $payment['leave'],
+                        'Gaji Cuti',
+                        'Pembayaran cuti approved tanggal ' . $dates,
+                        'addition',
+                        $payment['amount']
+                    );
                 }
 
-                if ($result['overtime_ids']->isNotEmpty()) {
-                    Overtime::whereIn(
-                        'id',
-                        $result['overtime_ids']
-                    )->update([
+                /*
+                 * ==========================================
+                 * ADDITION: HOLIDAY
+                 * ==========================================
+                 */
+                foreach ($holidayPayments as $payment) {
+                    $holiday = $payment['holiday'];
+
+                    $this->createPayrollItem(
+                        $payroll,
+                        $holiday,
+                        $payment['name'] . ' - ' . $holiday->name,
+                        'Pembayaran hari libur tanggal ' .
+                            Carbon::parse($holiday->date)->format('d-m-Y'),
+                        'addition',
+                        $payment['amount']
+                    );
+                }
+
+                /*
+                 * ==========================================
+                 * ADDITION: OVERTIME
+                 * ==========================================
+                 */
+                foreach ($overtimeItems as $item) {
+                    $this->createPayrollItem(
+                        $payroll,
+                        $item['model'],
+                        'Upah Lembur',
+                        'Lembur tanggal ' .
+                            Carbon::parse($item['model']->date)->format('d-m-Y') .
+                            ' (' . number_format($item['hours'], 2) .
+                            ' jam x Rp' .
+                            number_format($item['rate'], 0, ',', '.') .
+                            ')',
+                        'addition',
+                        $item['amount']
+                    );
+
+                    // Menandai overtime sudah dialokasikan ke payroll.
+                    $item['model']->update([
                         'is_paid' => true,
                     ]);
                 }
 
-                if ($result['reimbursement_ids']->isNotEmpty()) {
-                    Reimbursement::whereIn(
-                        'id',
-                        $result['reimbursement_ids']
-                    )->update([
+                /*
+                 * ==========================================
+                 * ADDITION: REIMBURSEMENT
+                 * ==========================================
+                 */
+                foreach ($reimbursements as $reimbursement) {
+                    $this->createPayrollItem(
+                        $payroll,
+                        $reimbursement,
+                        $reimbursement->name ?: 'Reimbursement Transport',
+                        $reimbursement->description ??
+                            'Reimbursement tanggal ' .
+                            Carbon::parse($reimbursement->date)->format('d-m-Y'),
+                        'addition',
+                        (float) $reimbursement->amount
+                    );
+
+                    // Menandai reimbursement sudah dialokasikan.
+                    $reimbursement->update([
                         'is_paid' => true,
                     ]);
                 }
 
-                $generated++;
+                /*
+                 * ==========================================
+                 * DEDUCTION: BPJS
+                 * ==========================================
+                 */
+                if ($bpjs > 0) {
+                    $this->createPayrollItem(
+                        $payroll,
+                        $salary,
+                        'Potongan BPJS',
+                        'Potongan BPJS periode payroll',
+                        'deduction',
+                        $bpjs
+                    );
+                }
+
+                /*
+                 * ==========================================
+                 * DEDUCTION: KETERLAMBATAN
+                 * ==========================================
+                 */
+                foreach ($attendances as $attendance) {
+                    $lateAmount = $this->calculateLatePenalty(
+                        $attendance
+                    );
+
+                    if ($lateAmount <= 0) {
+                        continue;
+                    }
+
+                    $this->createPayrollItem(
+                        $payroll,
+                        $attendance,
+                        'Denda Keterlambatan',
+                        'Keterlambatan ' .
+                            ($attendance->late_minutes ?? 0) .
+                            ' menit pada tanggal ' .
+                            Carbon::parse($attendance->tanggal)->format('d-m-Y'),
+                        'deduction',
+                        $lateAmount
+                    );
+                }
+
+                /*
+                 * ==========================================
+                 * DEDUCTION: PULANG CEPAT
+                 * ==========================================
+                 */
+                foreach ($attendances as $attendance) {
+                    $earlyAmount = $this->calculateEarlyPenalty(
+                        $attendance,
+                        $dailySalary,
+                        Carbon::parse($attendance->tanggal)->toDateString()
+                    );
+
+                    if ($earlyAmount <= 0) {
+                        continue;
+                    }
+
+                    $this->createPayrollItem(
+                        $payroll,
+                        $attendance,
+                        'Potongan Pulang Cepat',
+                        'Potongan pulang cepat tanggal ' .
+                            Carbon::parse($attendance->tanggal)->format('d-m-Y'),
+                        'deduction',
+                        $earlyAmount
+                    );
+                }
+
+                return [
+                    'status' => 'generated',
+                    'employee' => $employee->name,
+                    'payroll_id' => $payroll->id,
+                    'basic_salary' => $basicSalary,
+                    'total_additions' => $totalAdditions,
+                    'total_deductions' => $totalDeductions,
+                    'net_salary' => $netSalary,
+                ];
+            });
+
+            if ($result['status'] === 'generated') {
+                $generated[] = $result;
+            } else {
+                $skipped[] = $result;
             }
+        }
 
-            return [
-                'success' => true,
-                'message' => 'Payroll berhasil digenerate.',
-                'generated' => $generated,
-                'skipped' => $skipped,
-            ];
-        });
+        return [
+            'generated' => $generated,
+            'skipped' => $skipped,
+        ];
     }
 
-    private function getSalary(
+    /**
+     * Ambil gaji terakhir yang berlaku sampai akhir periode.
+     */
+    private function getEmployeeSalary(
         Employee $employee,
         Carbon $periodEnd
     ): ?Salary {
-
         return Salary::query()
             ->where('employee_id', $employee->id)
-            ->where(
-                'effective_from',
-                '<=',
-                $periodEnd->toDateString()
-            )
+            ->whereDate('effective_from', '<=', $periodEnd->toDateString())
             ->orderByDesc('effective_from')
             ->first();
     }
- 
-    private function calculateEmployeePayroll(
-        Employee $employee,
-        Salary $salary,
-        Carbon $periodStart,
-        Carbon $periodEnd
-    ): array {
 
-        $dailySalary = (float) $salary->daily_salary;
-
-        $bpjs = (float) ($salary->bpjs ?? 0);
-
-        $attendances = Attendance::query()
-            ->where('employee_id', $employee->id)
-            ->whereBetween('tanggal', [
-                $periodStart->toDateString(),
-                $periodEnd->toDateString(),
-            ])
-            ->get()
-            ->keyBy(
-                fn($attendance) =>
-                Carbon::parse($attendance->tanggal)->toDateString()
-            );
-
-        $leaves = Leave::query()
-            ->where('employee_id', $employee->id)
-            ->where('status', 'approved')
-            ->whereDate(
-                'start_date',
-                '<=',
-                $periodEnd->toDateString()
-            )
-            ->whereDate(
-                'end_date',
-                '>=',
-                $periodStart->toDateString()
-            )
-            ->get();
-
-        $holidays = $this->getEmployeeHolidays(
-            $employee,
-            $periodStart,
-            $periodEnd
-        );
-
-        $basicSalary = 0;
-        $holidayBonus = 0;
-        $latePenalty = 0;
-        $earlyPenalty = 0;
-
-        $items = [];
-
-        $period = CarbonPeriod::create(
-            $periodStart->toDateString(),
-            $periodEnd->toDateString()
-        );
-
-        foreach ($period as $date) {
-
-            $dateString = $date->toDateString();
-            $attendance = $attendances->get($dateString);
-            $holiday = $holidays->get($dateString);
-            $isPresent = $attendance !== null;
-            $isApprovedLeave = $this->hasApprovedLeave(
-                $leaves,
-                $dateString
-            );
-
-            $dailyPay = 0;
-            $bonus = 0;
-
-            if ($holiday) {
-
-                if ($holiday->type === '50') {
-                    if ($isPresent) {
-                        $dailyPay = $dailySalary;
-                        $bonus = $dailySalary * 0.5;
-                    }
-                } elseif ($holiday->type === '100') {
-                    $dailyPay = $dailySalary;
-                }
-            } else {
-                if ($isPresent || $isApprovedLeave) {
-                    $dailyPay = $dailySalary;
-                }
-            }
- 
-            if ($dailyPay > 0) {
-
-                $basicSalary += $dailyPay;
-
-                $items[] = [
-                    'source_type' => $attendance
-                        ? Attendance::class
-                        : null,
-
-                    'source_id' => $attendance?->id,
-                    'name' => 'Gaji Pokok',
-                    'keterangan' => 'Gaji tanggal ' . $dateString,
-                    'type' => 'addition',
-                    'amount' => $dailyPay,
-                ];
-            }
-
-            if ($bonus > 0) {
-
-                $holidayBonus += $bonus;
-
-                $items[] = [
-                    'source_type' => Holiday::class,
-                    'source_id' => $holiday->id,
-                    'name' => 'Bonus Tanggal Merah',
-                    'keterangan' =>
-                    $holiday->name . ' tanggal ' . $dateString,
-                    'type' => 'addition',
-                    'amount' => $bonus,
-                ];
-            }
- 
-            if ($attendance) {
-
-                $latePenalty += $this->calculateLatePenalty(
-                    $attendance
-                );
-
-                $earlyPenalty += $this->calculateEarlyPenalty(
-                    $attendance,
-                    $dailySalary,
-                    $dateString
-                );
-            }
-        }
-
-        $overtimes = Overtime::query()
-            ->with('overtimeRate')
-            ->where('employee_id', $employee->id)
-            ->where('status', 'approved')
-            ->where('is_paid', false)
-            ->whereBetween('date', [
-                $periodStart->toDateString(),
-                $periodEnd->toDateString(),
-            ])
-            ->lockForUpdate()
-            ->get();
-
-        $totalOvertime = 0;
-
-        foreach ($overtimes as $overtime) {
-
-            if (!$overtime->overtimeRate) {
-                continue;
-            }
-
-            $hours = $this->calculateOvertimeHours(
-                $overtime
-            );
-
-            $amount = $hours *
-                (float) $overtime->overtimeRate->rate_per_hour;
-
-            if ($amount <= 0) {
-                continue;
-            }
-
-            $totalOvertime += $amount;
-
-            $items[] = [
-                'source_type' => Overtime::class,
-                'source_id' => $overtime->id,
-                'name' => 'Lembur',
-                'keterangan' =>
-                'Lembur tanggal ' . $overtime->date .
-                    ' (' . number_format($hours, 2) . ' jam)',
-                'type' => 'addition',
-                'amount' => $amount,
-            ];
-        }
-
-        $reimbursements = Reimbursement::query()
-            ->where('employee_id', $employee->id)
-            ->where('status', 'approved')
-            ->where('is_paid', false)
-            ->whereBetween('date', [
-                $periodStart->toDateString(),
-                $periodEnd->toDateString(),
-            ])
-            ->lockForUpdate()
-            ->get();
-
-        $totalTransport = 0;
-
-        foreach ($reimbursements as $reimbursement) {
-
-            $amount = (float) $reimbursement->amount;
-
-            if ($amount <= 0) {
-                continue;
-            }
-
-            $totalTransport += $amount;
-
-            $items[] = [
-                'source_type' => Reimbursement::class,
-                'source_id' => $reimbursement->id,
-                'name' => 'Transport Khusus',
-                'keterangan' => $reimbursement->name,
-                'type' => 'addition',
-                'amount' => $amount,
-            ];
-        }
-
-        if ($bpjs > 0) {
-
-            $items[] = [
-                'source_type' => null,
-                'source_id' => null,
-                'name' => 'BPJS',
-                'keterangan' => 'Potongan BPJS',
-                'type' => 'deduction',
-                'amount' => $bpjs,
-            ];
-        }
-
-        if ($latePenalty > 0) {
-
-            $items[] = [
-                'source_type' => null,
-                'source_id' => null,
-                'name' => 'Denda Keterlambatan',
-                'keterangan' => 'Total denda keterlambatan',
-                'type' => 'deduction',
-                'amount' => $latePenalty,
-            ];
-        }
-
-        if ($earlyPenalty > 0) {
-
-            $items[] = [
-                'source_type' => null,
-                'source_id' => null,
-                'name' => 'Potongan Pulang Cepat',
-                'keterangan' => 'Total potongan pulang cepat',
-                'type' => 'deduction',
-                'amount' => $earlyPenalty,
-            ];
-        }
-
-        $totalAdditions =
-            $holidayBonus +
-            $totalOvertime +
-            $totalTransport;
-
-        $totalDeductions =
-            $bpjs +
-            $latePenalty +
-            $earlyPenalty;
-
-        $netSalary =
-            $basicSalary +
-            $totalAdditions -
-            $totalDeductions;
-
-        return [
-            'basic_salary' => $basicSalary,
-            'total_additions' => $totalAdditions,
-            'total_deductions' => $totalDeductions,
-            'net_salary' => $netSalary,
-            'items' => $items,
-            'overtime_ids' => $overtimes
-                ->filter(fn($item) => $item->overtimeRate !== null)
-                ->pluck('id'),
-            'reimbursement_ids' => $reimbursements
-                ->filter(fn($item) => (float) $item->amount > 0)
-                ->pluck('id'),
-            'has_payroll_data' =>
-            $basicSalary > 0 ||
-                $totalAdditions > 0 ||
-                $totalDeductions > 0,
-        ];
-    }
- 
+    /**
+     * Ambil hari libur global atau khusus kantor karyawan.
+     */
     private function getEmployeeHolidays(
         Employee $employee,
-        Carbon $periodStart,
-        Carbon $periodEnd
+        Carbon $start,
+        Carbon $end
     ): Collection {
-
         return Holiday::query()
             ->whereBetween('date', [
-                $periodStart->toDateString(),
-                $periodEnd->toDateString(),
+                $start->toDateString(),
+                $end->toDateString(),
             ])
             ->where(function ($query) use ($employee) {
+                $query->where('is_global', true);
 
-                $query->where('is_global', true)
-                    ->orWhereHas('offices', function ($officeQuery) use ($employee) {
+                if ($employee->office_id) {
+                    $query->orWhereHas('offices', function ($officeQuery) use ($employee) {
                         $officeQuery->where(
                             'offices.id',
                             $employee->office_id
                         );
                     });
+                }
             })
             ->get()
-            ->keyBy(
-                fn($holiday) =>
-                Carbon::parse($holiday->date)->toDateString()
-            );
+            ->keyBy(fn ($holiday) => Carbon::parse(
+                $holiday->date
+            )->toDateString());
     }
- 
-    private function hasApprovedLeave(
+
+    /**
+     * Tambahkan pembayaran harian ke kelompok holiday.
+     */
+    private function addDailyPayment(
+        array &$payments,
+        Holiday $holiday,
+        float $amount,
+        string $name
+    ): void {
+        $holidayId = $holiday->id;
+
+        if (!isset($payments[$holidayId])) {
+            $payments[$holidayId] = [
+                'holiday' => $holiday,
+                'name' => $name,
+                'amount' => 0,
+            ];
+        }
+
+        $payments[$holidayId]['amount'] += $amount;
+    }
+
+    /**
+     * Cari cuti approved yang mencakup tanggal tertentu.
+     */
+    private function findApprovedLeave(
         Collection $leaves,
-        string $date
-    ): bool {
-
-        return $leaves->contains(function ($leave) use ($date) {
-
-            $start = Carbon::parse($leave->start_date)
-                ->toDateString();
-
-            $end = Carbon::parse($leave->end_date)
-                ->toDateString();
-
-            return $date >= $start && $date <= $end;
+        Carbon $date
+    ): ?Leave {
+        return $leaves->first(function ($leave) use ($date) {
+            return $date->betweenIncluded(
+                Carbon::parse($leave->start_date)->startOfDay(),
+                Carbon::parse($leave->end_date)->startOfDay()
+            );
         });
     }
- 
+
+    /**
+     * Hitung denda keterlambatan.
+     *
+     * Tidak dikenakan denda jika statusAprv approved atau onTime.
+     * Denda Rp10.000 untuk setiap jam keterlambatan atau bagiannya.
+     */
     private function calculateLatePenalty(
         Attendance $attendance
     ): float {
+        $statusApproval = strtolower(
+            (string) $attendance->statusAprv
+        );
 
-        if (in_array(
-            $attendance->statusAprv,
-            ['approved', 'onTime']
-        )) {
+        if (in_array($statusApproval, ['approved', 'ontime'], true)) {
             return 0;
         }
 
-        $lateMinutes = (int) $attendance->late_minutes;
-        $tolerance = (int) $attendance->toleransi_late;
+        $lateMinutes = (int) ($attendance->late_minutes ?? 0);
+        $tolerance = (int) ($attendance->toleransi_late ?? 0);
 
-        if ($lateMinutes <= $tolerance || $lateMinutes <= 0) {
+        if ($lateMinutes <= $tolerance) {
             return 0;
         }
 
         $lateHours = (int) ceil($lateMinutes / 60);
 
-        return $lateHours * self::LATE_PENALTY_PER_HOUR;
+        return $lateHours * 10000;
     }
- 
+
+    /**
+     * Hitung potongan pulang cepat.
+     *
+     * Formula:
+     * (Gaji harian / 9 jam) x jumlah jam lebih cepat.
+     *
+     * Hasil dibulatkan ke ratusan rupiah terdekat.
+     */
     private function calculateEarlyPenalty(
         Attendance $attendance,
         float $dailySalary,
         string $date
     ): float {
-
+        // Tidak ada checkout aktual = tidak ada potongan.
         if (
-            !$attendance->check_out ||
-            !$attendance->checkout_time
+            empty($attendance->check_out) ||
+            empty($attendance->checkout_time)
         ) {
             return 0;
         }
@@ -528,8 +711,12 @@ class GeneratePayrollService
             $date . ' ' . $attendance->checkout_time
         );
 
+        /*
+         * Jika jadwal shift melewati tengah malam,
+         * checkout terjadwal dianggap hari berikutnya.
+         */
         if (
-            $attendance->checkin_time &&
+            !empty($attendance->checkin_time) &&
             $attendance->checkout_time <= $attendance->checkin_time
         ) {
             $scheduledCheckout->addDay();
@@ -539,7 +726,8 @@ class GeneratePayrollService
             }
         }
 
-        if ($actualCheckout->gte($scheduledCheckout)) {
+        // Tidak pulang lebih awal.
+        if ($actualCheckout->greaterThanOrEqualTo($scheduledCheckout)) {
             return 0;
         }
 
@@ -547,27 +735,67 @@ class GeneratePayrollService
             $scheduledCheckout
         );
 
-        return (
-            $dailySalary / self::WORKING_HOURS
-        ) * ($missingMinutes / 60);
+        $missingHours = $missingMinutes / 60;
+
+        $amount = ($dailySalary / 9) * $missingHours;
+
+        // Pembulatan ke ratusan rupiah terdekat.
+        return (float) round($amount, -2);
     }
 
+    /**
+     * Hitung durasi lembur dalam jam.
+     * Mendukung lembur yang melewati tengah malam.
+     */
     private function calculateOvertimeHours(
         Overtime $overtime
     ): float {
+        if (!$overtime->time_from || !$overtime->time_to) {
+            return 0;
+        }
 
-        $from = Carbon::parse(
+        $start = Carbon::parse(
             $overtime->date . ' ' . $overtime->time_from
         );
 
-        $to = Carbon::parse(
+        $end = Carbon::parse(
             $overtime->date . ' ' . $overtime->time_to
         );
- 
-        if ($to->lt($from)) {
-            $to->addDay();
+
+        if ($end->lessThanOrEqualTo($start)) {
+            $end->addDay();
         }
 
-        return $from->diffInMinutes($to) / 60;
+        $minutes = $start->diffInMinutes($end);
+
+        return $minutes / 60;
+    }
+
+    /**
+     * Membuat payroll item.
+     */
+    private function createPayrollItem(
+        Payroll $payroll,
+        ?object $source,
+        string $name,
+        ?string $description,
+        string $type,
+        float $amount
+    ): void {
+        if ($amount <= 0) {
+            return;
+        }
+
+        PayrollItem::create([
+            'payroll_id' => $payroll->id,
+
+            'source_type' => $source ? get_class($source) : null,
+            'source_id' => $source?->getKey(),
+
+            'name' => $name,
+            'keterangan' => $description,
+            'type' => $type,
+            'amount' => $amount,
+        ]);
     }
 }

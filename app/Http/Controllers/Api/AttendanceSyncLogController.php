@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\AttendanceSyncLog;
+
 class AttendanceSyncLogController extends Controller
 {
     public function store(Request $request)
@@ -22,7 +23,6 @@ class AttendanceSyncLogController extends Controller
 
             'attendance_type' => [
                 'required',
-                'in:checkin,checkout',
             ],
 
             'attendance_at' => [
@@ -80,7 +80,13 @@ class AttendanceSyncLogController extends Controller
         ]);
 
         $user = $request->user();
- 
+        if (!$user->employee) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Akun tidak terhubung dengan data karyawan',
+            ], 422);
+        }
+
         $employeeId = $user->employee?->id;
 
         $log = AttendanceSyncLog::updateOrCreate(
@@ -119,5 +125,4 @@ class AttendanceSyncLogController extends Controller
             ],
         ], 201);
     }
-
 }

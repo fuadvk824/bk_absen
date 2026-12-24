@@ -152,24 +152,17 @@ class PayrollController extends Controller
             );
         }
 
-        $result = $service->handle(
+        $service->handle(
             $validated['period_start'],
             $validated['period_end'],
             $employeeIds
         );
 
         return back()->with(
-            'success',
-            'Generate payroll selesai. Berhasil: ' .
-                count($result['generated']) .
-                ', dilewati: ' .
-                count($result['skipped'])
+            'success', 'berhasil generate payroll'
         );
     }
 
-    /**
-     * Tandai payroll sudah dibayar.
-     */
     public function lock(Payroll $payroll)
     {
         if ($payroll->is_locked === 'lunas') {
@@ -189,9 +182,6 @@ class PayrollController extends Controller
         );
     }
 
-    /**
-     * Detail payroll.
-     */
     public function show(Payroll $payroll)
     {
         $payroll->load([
@@ -206,9 +196,6 @@ class PayrollController extends Controller
         ]);
     }
 
-    /**
-     * Slip gaji.
-     */
     public function pdf(Payroll $payroll)
     {
         $payroll->load([
