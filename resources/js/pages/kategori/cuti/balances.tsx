@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { columnBalance, LeaveBalanceList } from './column-balances';
 import { PaginationMeta } from '@/types/pagination';
 import { DataTable } from '@/components/table/datatable';
+import { Badge } from '@/components/ui/badge';
 
 type Option = {
     id: number;
@@ -180,15 +181,13 @@ export default function LeaveBalancesIndex({ leave, balances, filters, offices, 
 
             <div className="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
                 <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                    <div className="space-y-1">
+                    <div className="space-y-2">
                         <h1 className="text-xl font-semibold">Sisa Cuti Karyawan</h1>
 
-                        <p className="text-sm text-muted-foreground">
-                            Kategori:{' '}
-                            <span className="font-medium text-foreground">
-                                {leave.leave_code} - {leave.leave_name}
-                            </span>
-                        </p>
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                            <Badge variant="outline">Kategori: {leave.leave_code}</Badge>
+                            <Badge variant="secondary">{leave.leave_name}</Badge>
+                        </div>
                     </div>
 
                     <Button type="button" variant="outline" size="sm" disabled={isRefreshing} onClick={handleResetFilters}>

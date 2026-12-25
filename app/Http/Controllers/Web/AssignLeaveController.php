@@ -20,14 +20,15 @@ class AssignLeaveController extends Controller
     public function edit(Request $request, LeaveCategory $leave)
     {
         $perPage = $request->get('perPage', 10);
-
-        $request->validate([
-            'year' => ['sometimes', 'integer', 'between:2000,2100'],
-            'month' => ['sometimes', 'integer', 'between:1,12'],
-        ]);
-
-        $year = $request->integer('year', now()->year);
-        $month = $request->integer('month', now()->month);
+        
+        $period = [
+            'label' => $leave->reset === 'bulanan'
+                ? now()->translatedFormat('F Y')
+                : now()->year,
+            'type' => $leave->reset === 'bulanan'
+                ? 'bulanan'
+                : 'tahunan',
+        ];
 
         $employees = Employee::with('office:id,name')
             ->whereIn('status', ['magang', 'kontrak'])
@@ -58,6 +59,7 @@ class AssignLeaveController extends Controller
 
         return Inertia::render('kategori/cuti/assignLeave', [
             'leave' => $leave,
+            'period' => $period,
 
             'employees' => AssignLeaveResource::collection($employees)
                 ->response()
@@ -71,14 +73,14 @@ class AssignLeaveController extends Controller
                 ->get(),
 
             'filters' => [
-                'year' => $year,
-                'month' => $month,
                 'office_id' => $request->office_id,
                 'business_unit_id' => $request->business_unit_id,
                 'name' => $request->name,
                 'masa_kerja' => $request->masa_kerja,
                 'perPage' => $perPage,
             ],
+
+
         ]);
     }
 
@@ -88,8 +90,7 @@ class AssignLeaveController extends Controller
         LeaveQuotaService $quotaService
     ) {
         $validated = $request->validate([
-            'year' => ['required', 'integer', 'between:2000,2100'],
-            'month' => ['nullable', 'integer', 'between:1,12'],
+
             'employee_ids' => ['required', 'array', 'min:1'],
             'employee_ids.*' => [
                 'required',
@@ -99,10 +100,10 @@ class AssignLeaveController extends Controller
             ],
         ]);
 
-        $year = (int) $validated['year'];
+        $year = now()->year;
 
         $month = $leave->reset === 'bulanan'
-            ? (int) ($validated['month'] ?? now()->month)
+            ? (int) now()->month
             : 0;
 
         $employees = Employee::query()->whereIn(
@@ -143,12 +144,12 @@ class AssignLeaveController extends Controller
                         'employee_id' => $employee->id,
                         'leave_category_id' => $leave->id,
                         'year' => $year,
-                        'month' => $month,
                     ],
                     [
                         'total_quota' => $quota,
                         'used_days' => 0,
                         'remaining_days' => $quota,
+                        'month' => $month,
                     ]
                 );
 

@@ -8,7 +8,6 @@ use Symfony\Component\Process\Process;
 class BackupDatabase extends Command
 {
     protected $signature = 'db:backup';
-
     protected $description = 'Backup database MySQL ke folder storage/app/backup';
 
     public function handle()
@@ -37,9 +36,12 @@ class BackupDatabase extends Command
 
         $process = new Process([
             $mysqldump,
-            '-h', $host,
-            '-P', (string) $port,
-            '-u', $username,
+            '-h',
+            $host,
+            '-P',
+            (string) $port,
+            '-u',
+            $username,
             $database,
         ]);
 
@@ -65,8 +67,21 @@ class BackupDatabase extends Command
             $this->info('Lokasi: ' . $path);
             $this->info('Ukuran: ' . round(filesize($path) / 1024, 2) . ' KB');
 
-            return Command::SUCCESS;
+            $files = glob($backupDir . DIRECTORY_SEPARATOR . '*.sql');
+            usort($files, function ($a, $b) {
+                return filemtime($b) <=> filemtime($a);
+            });
 
+            $oldFiles = array_slice($files, 7);
+            foreach ($oldFiles as $oldFile) {
+                if (unlink($oldFile)) {
+                    $this->info('Backup lama dihapus: ' . basename($oldFile));
+                }
+            }
+
+            $this->info('Total backup tersimpan: ' . min(count($files), 7));
+
+            return Command::SUCCESS;
         } catch (\Throwable $e) {
             $this->error($e->getMessage());
 

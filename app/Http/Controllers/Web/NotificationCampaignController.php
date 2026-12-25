@@ -132,6 +132,9 @@ class NotificationCampaignController extends Controller
             ],
         ]);
 
+        $validated['title'] = ucfirst($validated['title']);
+        $validated['message'] = ucfirst($validated['message']);
+
         $creator = Employee::query()
             ->where('user_id', $request->user()->id)
             ->firstOrFail();

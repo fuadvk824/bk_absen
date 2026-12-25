@@ -95,9 +95,9 @@ class OvertimeController extends Controller
             }
             return [
                 'id' => $item->id,
-                'date' => Carbon::parse($item->date) ->format('Y-m-d'),
-                'time_from' => Carbon::parse($item->time_from) ->format('H:i'),
-                'time_to' => Carbon::parse($item->time_to) ->format('H:i'),
+                'date' => Carbon::parse($item->date)->format('Y-m-d'),
+                'time_from' => Carbon::parse($item->time_from)->format('H:i'),
+                'time_to' => Carbon::parse($item->time_to)->format('H:i'),
                 'reason' => $item->reason,
                 'status' => $item->status,
                 'total_minutes' => $totalMinutes,
@@ -252,7 +252,9 @@ class OvertimeController extends Controller
             'date' => $date->toDateString(),
             'time_from' => $request->time_from,
             'time_to' => $request->time_to,
-            'reason' => $request->reason,
+            'reason' => $request->reason !== null
+                ? ucfirst($request->reason)
+                : null,
             'status' => 'pending',
             'is_paid' => true,
         ]);

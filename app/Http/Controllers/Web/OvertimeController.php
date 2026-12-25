@@ -65,7 +65,7 @@ class OvertimeController extends Controller
             $overtime->update([
                 'status' => $newStatus,
                 'reason_reject' => $newStatus === 'rejected'
-                    ? $request->reason_reject
+                    ? ucfirst($request->reason_reject)
                     : null,
             ]);
 
@@ -93,7 +93,6 @@ class OvertimeController extends Controller
             "Status overtime berhasil di {$request->status}"
         );
     }
-
 
     public function update(Request $request, Overtime $overtime)
     {

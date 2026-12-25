@@ -31,14 +31,9 @@ class LeaveQuotaService
             $employee->tanggal_awal_kerja
         )->addMonthsNoOverflow($masaBakti);
 
-        $eligibleDate = $masaBaktiTerpenuhi
-            ->startOfMonth()
-            ->addMonth()
-            ->startOfMonth();
-
+        $eligibleDate = $masaBaktiTerpenuhi->startOfMonth();
         $eligibleYear = $eligibleDate->year;
 
-       
         if ($leave->reset === 'tahunan') {
 
             if ($year < $eligibleYear) {
@@ -78,6 +73,16 @@ class LeaveQuotaService
         }
 
         if ($leave->reset === 'bulanan') {
+
+            if ($masaBakti === 0) {
+                return [
+                    'eligible' => $maxDays > 0,
+                    'quota' => $maxDays,
+                    'quota_type' => 'full',
+                    'months' => 0,
+                    'eligible_date' => $eligibleDate,
+                ];
+            }
 
             $periodEnd = Carbon::create($year, $month, 1)
                 ->endOfMonth();

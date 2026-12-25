@@ -519,7 +519,7 @@ class OffdayRequestController extends Controller
                     'status_start_date' => $currentStatus,
                     'status_end_date' => $change['status'],
                     'status' => 'pending',
-                    'reason' => $validated['reason'],
+                    'reason' => ucfirst($validated['reason']),
                     'created_at' => now(),
                     'updated_at' => now(),
                 ];

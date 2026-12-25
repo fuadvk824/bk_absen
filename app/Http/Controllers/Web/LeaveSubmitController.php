@@ -128,7 +128,7 @@ class LeaveSubmitController extends Controller
             $leavesubmit->update([
                 'status' => $newStatus,
                 'reason_reject' => $newStatus === 'rejected'
-                    ? $request->reason_reject
+                    ? ucfirst($request->reason_reject)
                     : null,
             ]);
 
@@ -145,7 +145,7 @@ class LeaveSubmitController extends Controller
                     message: $approved
                         ? 'Pengajuan cuti Anda telah disetujui.'
                         : ($leavesubmit->reason_reject ?: 'Mohon maaf, pengajuan cuti Anda telah ditolak.'),
-                    category:  NotificationCategory::LEAVE,
+                    category: NotificationCategory::LEAVE,
                     priority: NotificationPriority::NORMAL,
                 );
             }

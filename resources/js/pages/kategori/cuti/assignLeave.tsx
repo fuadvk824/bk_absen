@@ -29,6 +29,7 @@ import { toast } from 'sonner';
 
 import type { PaginationMeta } from '@/types/pagination';
 import { columnAssignLeave } from './column-assignLeave';
+import { Badge } from '@/components/ui/badge';
 
 export interface Employee {
     id: number;
@@ -70,26 +71,25 @@ interface Props {
     businessUnits: Option[];
 
     filters: {
-        month?: number;
-        year?: number;
         office_id?: number;
         business_unit_id?: number;
         name?: string;
         masa_kerja?: number;
         perPage?: number;
     };
+    period: {
+        label: string | number;
+        type: 'bulanan' | 'tahunan';
+    };
 }
 
-export default function AssignLeave({ leave, employees, offices, businessUnits, filters }: Props) {
+export default function AssignLeave({ leave, period, employees, offices, businessUnits, filters }: Props) {
     const [selectedIds, setSelectedIds] = useState<number[]>([]);
     const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
 
     const [isRefreshing, setIsRefreshing] = useState(false);
-    const currentYear = new Date().getFullYear();
 
     const [localFilters, setLocalFilters] = useState({
-        year: filters.year ?? currentYear,
-        month: filters.month ?? new Date().getMonth() + 1,
         office_id: filters.office_id ?? undefined,
         business_unit_id: filters.business_unit_id ?? undefined,
 
@@ -144,8 +144,6 @@ export default function AssignLeave({ leave, employees, offices, businessUnits, 
             }),
 
             {
-                year: localFilters.year,
-                month: localFilters.month,
                 employee_ids: selectedIds,
             },
             {
@@ -163,8 +161,6 @@ export default function AssignLeave({ leave, employees, offices, businessUnits, 
         setIsRefreshing(true);
 
         const defaults = {
-            month: new Date().getMonth() + 1,
-            year: currentYear,
             office_id: undefined,
             business_unit_id: undefined,
             name: '',
@@ -208,9 +204,15 @@ export default function AssignLeave({ leave, employees, offices, businessUnits, 
                     <div>
                         <h1 className="text-xl font-semibold">{leave.leave_name}</h1>
 
-                        <p className="text-xs text-muted-foreground">
-                            Masa bakti {leave.masa_bakti} bulan ~ Kuota {leave.max_days} hari
-                        </p>
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                            <Badge variant="outline">
+                                Periode {period.type === 'bulanan' ? '' : 'Tahun'} {period.label}
+                            </Badge>
+
+                            <Badge variant="secondary">Masa bakti {leave.masa_bakti} bulan</Badge>
+
+                            <Badge variant="secondary">Kuota {leave.max_days} hari</Badge>
+                        </div>
                     </div>
 
                     <div className="flex gap-2">
@@ -261,7 +263,7 @@ export default function AssignLeave({ leave, employees, offices, businessUnits, 
                         />
                     </div>
 
-                    {leave.reset === 'bulanan' && (
+                    {/* {leave.reset === 'bulanan' && (
                         <div className="space-y-2">
                             <Label>Bulan Cuti</Label>
 
@@ -317,7 +319,7 @@ export default function AssignLeave({ leave, employees, offices, businessUnits, 
                                 ))}
                             </SelectContent>
                         </Select>
-                    </div>
+                    </div> */}
 
                     <div className="space-y-1">
                         <Label>Office</Label>

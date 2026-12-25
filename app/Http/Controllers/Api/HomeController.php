@@ -89,13 +89,13 @@ class HomeController extends Controller
             $periodStart = $todayDate->copy()->subMonth()->startOfMonth()->day(26);
             $periodEnd = $todayDate->copy()->day(25);
         }
-        $workSchedule = WorkSchedule::where('employee_id', $employeeId)
+        $holiday = WorkSchedule::where('employee_id', $employeeId)
             ->whereDate('start_date', $periodStart->toDateString())
             ->whereDate('end_date', $periodEnd->toDateString())
             ->latest('id')
             ->first();
 
-        $holiday = WorkSchedule::where('employee_id', $employeeId)
+        $workSchedule = WorkSchedule::where('employee_id', $employeeId)
             ->whereDate('start_date', '<=', $today)
             ->whereDate('end_date', '>=', $today)
             ->latest('id')
@@ -344,7 +344,9 @@ class HomeController extends Controller
             }
 
             $isLateWithoutTolerance = $lateMinutes > $toleransi;
-            $late_reason = $request->late_reason;
+            $late_reason = $request->filled('late_reason')
+                ? ucfirst($request->late_reason)
+                : null;
 
             if ($isLateWithoutTolerance) {
                 if (!$late_reason) {
@@ -517,7 +519,7 @@ class HomeController extends Controller
                 if ($checkOutTime->lt($shiftCheckout)) {
 
                     $earlyReason = $request->filled('early_reason')
-                        ? $request->early_reason
+                        ? ucfirst($request->early_reason)
                         : 'Default alasan pulang cepat dari sistem';
 
                     $finalStatus = 'Lebih Cepat - ' . $rangeStatus;

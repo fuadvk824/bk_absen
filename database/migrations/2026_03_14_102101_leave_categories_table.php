@@ -20,7 +20,6 @@ return new class extends Migration
             $table->string('reset')->nullable();
             $table->timestamps();
         });
-      
     }
 
     /**
@@ -30,4 +29,4 @@ return new class extends Migration
     {
         Schema::dropIfExists('leave_categories');
     }
-};
+};  
