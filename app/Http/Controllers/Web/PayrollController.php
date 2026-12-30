@@ -208,15 +208,6 @@ class PayrollController extends Controller
             ->sum('amount');
 
         $additions = [
-            [
-                'id' => 1,
-                'name' => 'Gaji Pokok',
-                'amount' => (float) $payroll->basic_salary
-                    + $sumItems([
-                        'leave',
-                        'holiday_pay',
-                    ]),
-            ],
             // [
             //     'id' => 1,
             //     'name' => 'Gaji Pokok',
@@ -224,11 +215,20 @@ class PayrollController extends Controller
             //         + $sumItems([
             //             'leave',
             //             'holiday_pay',
-            //         ])
-            //         - $sumItems([
-            //             'half',
             //         ]),
             // ],
+            [
+                'id' => 1,
+                'name' => 'Gaji Pokok',
+                'amount' => (float) $payroll->basic_salary
+                    + $sumItems([
+                        'leave',
+                        'holiday_pay',
+                    ])
+                    - $sumItems([
+                        'half',
+                    ]),
+            ],
             [
                 'id' => 2,
                 'name' => 'Lembur',
@@ -260,13 +260,13 @@ class PayrollController extends Controller
                     'early_checkout_penalty',
                 ]),
             ],
-            [
-                'id' => 3,
-                'name' => 'Setengah Hari',
-                'amount' => $sumItems([
-                    'half',
-                ]),
-            ],
+            // [
+            //     'id' => 3,
+            //     'name' => 'Setengah Hari',
+            //     'amount' => $sumItems([
+            //         'half',
+            //     ]),
+            // ],
 
         ];
 
