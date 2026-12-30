@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\PayrollItemName;
 use App\Models\Attendance;
 use App\Models\Employee;
 use App\Models\Holiday;
@@ -20,12 +21,6 @@ use Illuminate\Support\Facades\DB;
 
 class GeneratePayrollService
 {
-    /**
-     * Generate payroll berdasarkan periode dan pilihan karyawan.
-     *
-     * $employeeIds = null  : semua karyawan
-     * $employeeIds = [1,2] : karyawan tertentu
-     */
     public function handle(
         Carbon|string $periodStart,
         Carbon|string $periodEnd,
@@ -44,7 +39,7 @@ class GeneratePayrollService
             ->whereIn('status', ['magang', 'kontrak'])
             ->when(
                 $employeeIds !== null,
-                fn ($query) => $query->whereIn('id', $employeeIds)
+                fn($query) => $query->whereIn('id', $employeeIds)
             )
             ->get();
 
@@ -57,7 +52,6 @@ class GeneratePayrollService
                 $start,
                 $end
             ) {
-                // Cegah payroll ganda untuk karyawan dan periode yang sama.
                 $existingPayroll = Payroll::query()
                     ->where('employee_id', $employee->id)
                     ->whereDate('period_start', $start->toDateString())
@@ -85,7 +79,6 @@ class GeneratePayrollService
                 $dailySalary = (float) $salary->daily_salary;
                 $bpjs = (float) ($salary->bpjs ?? 0);
 
-                // Ambil data selama periode payroll.
                 $attendances = Attendance::query()
                     ->where('employee_id', $employee->id)
                     ->whereBetween('tanggal', [
@@ -93,7 +86,7 @@ class GeneratePayrollService
                         $end->toDateString(),
                     ])
                     ->get()
-                    ->keyBy(fn ($item) => Carbon::parse(
+                    ->keyBy(fn($item) => Carbon::parse(
                         $item->tanggal
                     )->toDateString());
 
@@ -110,31 +103,15 @@ class GeneratePayrollService
                     $end
                 );
 
-                // Basic salary hanya dari hari kerja yang dihadiri.
                 $basicSalary = 0;
 
-                // Addition terpisah.
                 $leavePayments = [];
                 $holidayPayments = [];
 
-                // Deductions.
                 $lateDeduction = 0;
                 $earlyDeduction = 0;
+                $halfDeduction = 0;
 
-                /*
-                 * Hitung gaji harian.
-                 *
-                 * Normal:
-                 * - Hadir = basic salary
-                 * - Cuti approved tanpa absensi = leave addition
-                 *
-                 * Holiday 50:
-                 * - Hadir = basic salary + bonus 50%
-                 * - Tidak hadir = tidak dibayar
-                 *
-                 * Holiday 100:
-                 * - Hadir atau tidak = holiday addition 100%
-                 */
                 $period = CarbonPeriod::create(
                     $start->copy(),
                     $end->copy()
@@ -142,38 +119,21 @@ class GeneratePayrollService
 
                 foreach ($period as $date) {
                     $dateString = $date->toDateString();
-
                     $attendance = $attendances->get($dateString);
-
                     $holiday = $holidays->get($dateString);
 
-                    /*
-                     * HOLIDAY TYPE 100
-                     *
-                     * Dibayar 100% meskipun tidak hadir.
-                     * Tidak dimasukkan ke basic salary.
-                     */
+
                     if ($holiday && (string) $holiday->type === '100') {
                         $this->addDailyPayment(
                             $holidayPayments,
                             $holiday,
                             $dailySalary,
-                            'Gaji Hari Libur'
+                            PayrollItemName::HOLIDAY_PAY
                         );
 
                         continue;
                     }
 
-                    /*
-                     * HOLIDAY TYPE 50
-                     *
-                     * Jika hadir:
-                     * - Gaji normal masuk basic salary.
-                     * - Bonus 50% masuk holiday addition.
-                     *
-                     * Jika tidak hadir:
-                     * - Tidak mendapatkan pembayaran.
-                     */
                     if ($holiday && (string) $holiday->type === '50') {
                         if ($attendance) {
                             $basicSalary += $dailySalary;
@@ -182,28 +142,18 @@ class GeneratePayrollService
                                 $holidayPayments,
                                 $holiday,
                                 $dailySalary * 0.5,
-                                'Bonus Hari Libur'
+                                PayrollItemName::HOLIDAY_BONUS
                             );
                         }
 
-                        // Cuti tidak dibayarkan pada holiday tipe 50.
                         continue;
                     }
 
-                    /*
-                     * HARI KERJA NORMAL
-                     *
-                     * Jika hadir, masuk basic salary.
-                     */
                     if ($attendance) {
                         $basicSalary += $dailySalary;
                         continue;
                     }
 
-                    /*
-                     * Jika tidak hadir tetapi ada cuti approved,
-                     * pembayaran dibuat sebagai payroll_item addition.
-                     */
                     $approvedLeave = $this->findApprovedLeave(
                         $leaves,
                         $date
@@ -221,15 +171,15 @@ class GeneratePayrollService
                         }
 
                         $leavePayments[$leaveId]['amount'] += $dailySalary;
-
                         $leavePayments[$leaveId]['dates'][] = $dateString;
                     }
                 }
 
-                /*
-                 * Hitung denda keterlambatan dan pulang cepat.
-                 */
                 foreach ($attendances as $attendance) {
+                    if ($attendance->statusAprv === 'half') {
+                        $halfDeduction += $dailySalary * 0.5;
+                    }
+
                     $lateAmount = $this->calculateLatePenalty(
                         $attendance
                     );
@@ -238,25 +188,20 @@ class GeneratePayrollService
                         $lateDeduction += $lateAmount;
                     }
 
-                    $earlyAmount = $this->calculateEarlyPenalty(
+                    $earlyResult = $this->calculateEarlyPenalty(
                         $attendance,
                         $dailySalary,
                         Carbon::parse($attendance->tanggal)->toDateString()
                     );
 
-                    if ($earlyAmount > 0) {
-                        $earlyDeduction += $earlyAmount;
+                    if ($earlyResult['amount'] > 0) {
+                        $earlyDeduction += $earlyResult['amount'];
                     }
                 }
 
-                /*
-                 * Ambil overtime approved yang belum dialokasikan
-                 * ke payroll.
-                 */
                 $overtimes = Overtime::query()
                     ->where('employee_id', $employee->id)
                     ->where('status', 'approved')
-                    ->where('is_paid', false)
                     ->whereBetween('date', [
                         $start->toDateString(),
                         $end->toDateString(),
@@ -272,14 +217,9 @@ class GeneratePayrollService
                     ->get()
                     ->keyBy('id');
 
-                /*
-                 * Ambil reimbursement approved yang belum
-                 * dialokasikan ke payroll.
-                 */
                 $reimbursements = Reimbursement::query()
                     ->where('employee_id', $employee->id)
                     ->where('status', 'approved')
-                    ->where('is_paid', false)
                     ->whereBetween('date', [
                         $start->toDateString(),
                         $end->toDateString(),
@@ -287,9 +227,6 @@ class GeneratePayrollService
                     ->lockForUpdate()
                     ->get();
 
-                /*
-                 * Hitung total overtime.
-                 */
                 $overtimeTotal = 0;
                 $overtimeItems = [];
 
@@ -324,38 +261,17 @@ class GeneratePayrollService
                     ];
                 }
 
-                /*
-                 * Hitung reimbursement.
-                 */
                 $reimbursementTotal = (float) $reimbursements->sum(
                     'amount'
                 );
 
-                /*
-                 * Hitung total addition.
-                 */
                 $leaveTotal = collect($leavePayments)->sum('amount');
-
                 $holidayTotal = collect($holidayPayments)->sum('amount');
 
-                $totalAdditions =
-                    $leaveTotal +
-                    $holidayTotal +
-                    $overtimeTotal +
-                    $reimbursementTotal;
+                $totalAdditions = $leaveTotal + $holidayTotal + $overtimeTotal + $reimbursementTotal;
 
-                /*
-                 * Hitung total deduction.
-                 */
-                $totalDeductions =
-                    $bpjs +
-                    $lateDeduction +
-                    $earlyDeduction;
+                $totalDeductions = $bpjs + $lateDeduction + $earlyDeduction + $halfDeduction;
 
-                /*
-                 * Jika benar-benar tidak ada komponen payroll,
-                 * tidak perlu membuat payroll kosong.
-                 */
                 if (
                     $basicSalary <= 0 &&
                     $totalAdditions <= 0 &&
@@ -368,16 +284,10 @@ class GeneratePayrollService
                     ];
                 }
 
-                /*
-                 * Net salary.
-                 */
                 $netSalary = $basicSalary
                     + $totalAdditions
                     - $totalDeductions;
 
-                /*
-                 * Simpan payroll utama.
-                 */
                 $payroll = Payroll::create([
                     'employee_id' => $employee->id,
                     'period_start' => $start->toDateString(),
@@ -391,113 +301,116 @@ class GeneratePayrollService
                     'is_locked' => 'bayar',
                 ]);
 
-                /*
-                 * ==========================================
-                 * ADDITION: CUTI APPROVED
-                 * ==========================================
-                 */
+                if ($basicSalary > 0) {
+                    $attendanceCount = $attendances->filter(function ($attendance) use ($holidays) {
+                        $date = Carbon::parse($attendance->tanggal)->toDateString();
+                        $holiday = $holidays->get($date);
+
+                        return !$holiday || (string) $holiday->type === '50';
+                    })->count();
+
+                    $this->createPayrollItem(
+                        $payroll,
+                        null,
+                        PayrollItemName::BASIC_SALARY->value,
+                        'Gaji harian berdasarkan ' . $attendanceCount . ' hari kehadiran',
+                        'addition',
+                        $basicSalary
+                    );
+                }
+
                 foreach ($leavePayments as $payment) {
-                    $dates = implode(', ', $payment['dates']);
+                    $dates = collect($payment['dates'])
+                        ->map(fn($date) => Carbon::parse($date)->format('d-m-Y'))
+                        ->implode(', ');
 
                     $this->createPayrollItem(
                         $payroll,
                         $payment['leave'],
-                        'Gaji Cuti',
-                        'Pembayaran cuti approved tanggal ' . $dates,
+                        PayrollItemName::LEAVE->value,
+                        'Pembayaran cuti approved pada tanggal ' . $dates,
                         'addition',
                         $payment['amount']
                     );
                 }
 
-                /*
-                 * ==========================================
-                 * ADDITION: HOLIDAY
-                 * ==========================================
-                 */
+                foreach ($overtimeItems as $item) {
+                    $overtime = $item['model'];
+
+                    $this->createPayrollItem(
+                        $payroll,
+                        $overtime,
+                        PayrollItemName::OVERTIME->value,
+                        'Lembur (' .
+                            number_format($item['hours'], 2) .
+                            ' jam x Rp' .
+                            number_format($item['rate'], 0, ',', '.') .
+                            ') pada tanggal ' .
+                            Carbon::parse($overtime->date)->format('d-m-Y'),
+                        'addition',
+                        $item['amount']
+                    );
+
+                    $overtime->update([
+                        'is_paid' => true,
+                    ]);
+                }
+
+                foreach ($reimbursements as $reimbursement) {
+                    $this->createPayrollItem(
+                        $payroll,
+                        $reimbursement,
+                        PayrollItemName::REIMBURSEMENT->value,
+                        $reimbursement->name . ' pada tanggal ' .  Carbon::parse($reimbursement->date)->format('d-m-Y'),
+                        'addition',
+                        (float) $reimbursement->amount
+                    );
+
+                    $reimbursement->update([
+                        'is_paid' => true,
+                    ]);
+                }
+
                 foreach ($holidayPayments as $payment) {
                     $holiday = $payment['holiday'];
 
                     $this->createPayrollItem(
                         $payroll,
                         $holiday,
-                        $payment['name'] . ' - ' . $holiday->name,
-                        'Pembayaran hari libur tanggal ' .
-                            Carbon::parse($holiday->date)->format('d-m-Y'),
+                        $payment['name']->value,
+                        $holiday->name . ' bonus ' . $holiday->type . '% pada tanggal ' . Carbon::parse($holiday->date)->format('d-m-Y'),
                         'addition',
                         $payment['amount']
                     );
                 }
 
-                /*
-                 * ==========================================
-                 * ADDITION: OVERTIME
-                 * ==========================================
-                 */
-                foreach ($overtimeItems as $item) {
-                    $this->createPayrollItem(
-                        $payroll,
-                        $item['model'],
-                        'Upah Lembur',
-                        'Lembur tanggal ' .
-                            Carbon::parse($item['model']->date)->format('d-m-Y') .
-                            ' (' . number_format($item['hours'], 2) .
-                            ' jam x Rp' .
-                            number_format($item['rate'], 0, ',', '.') .
-                            ')',
-                        'addition',
-                        $item['amount']
-                    );
-
-                    // Menandai overtime sudah dialokasikan ke payroll.
-                    $item['model']->update([
-                        'is_paid' => true,
-                    ]);
-                }
-
-                /*
-                 * ==========================================
-                 * ADDITION: REIMBURSEMENT
-                 * ==========================================
-                 */
-                foreach ($reimbursements as $reimbursement) {
-                    $this->createPayrollItem(
-                        $payroll,
-                        $reimbursement,
-                        $reimbursement->name ?: 'Reimbursement Transport',
-                        $reimbursement->description ??
-                            'Reimbursement tanggal ' .
-                            Carbon::parse($reimbursement->date)->format('d-m-Y'),
-                        'addition',
-                        (float) $reimbursement->amount
-                    );
-
-                    // Menandai reimbursement sudah dialokasikan.
-                    $reimbursement->update([
-                        'is_paid' => true,
-                    ]);
-                }
-
-                /*
-                 * ==========================================
-                 * DEDUCTION: BPJS
-                 * ==========================================
-                 */
                 if ($bpjs > 0) {
                     $this->createPayrollItem(
                         $payroll,
                         $salary,
-                        'Potongan BPJS',
+                        PayrollItemName::BPJS->value,
                         'Potongan BPJS periode payroll',
                         'deduction',
                         $bpjs
                     );
                 }
 
-                /*
-                 * ==========================================
-                 * DEDUCTION: KETERLAMBATAN
-                 * ==========================================
-                 */
+                foreach ($attendances as $attendance) {
+                    if ($attendance->statusAprv !== 'half') {
+                        continue;
+                    }
+
+                    $this->createPayrollItem(
+                        $payroll,
+                        $attendance,
+                        PayrollItemName::HALF->value,
+                        'Masuk setengah hari potongan 50% gaji harian pada tanggal ' .
+                            Carbon::parse($attendance->tanggal)->format('d-m-Y'),
+                        'deduction',
+                        $dailySalary * 0.5
+                    );
+                }
+
                 foreach ($attendances as $attendance) {
                     $lateAmount = $this->calculateLatePenalty(
                         $attendance
@@ -510,7 +423,7 @@ class GeneratePayrollService
                     $this->createPayrollItem(
                         $payroll,
                         $attendance,
-                        'Denda Keterlambatan',
+                        PayrollItemName::LATE_PENALTY->value,
                         'Keterlambatan ' .
                             ($attendance->late_minutes ?? 0) .
                             ' menit pada tanggal ' .
@@ -520,30 +433,27 @@ class GeneratePayrollService
                     );
                 }
 
-                /*
-                 * ==========================================
-                 * DEDUCTION: PULANG CEPAT
-                 * ==========================================
-                 */
                 foreach ($attendances as $attendance) {
-                    $earlyAmount = $this->calculateEarlyPenalty(
+                    $earlyResult = $this->calculateEarlyPenalty(
                         $attendance,
                         $dailySalary,
                         Carbon::parse($attendance->tanggal)->toDateString()
                     );
 
-                    if ($earlyAmount <= 0) {
+                    if ($earlyResult['amount'] <= 0) {
                         continue;
                     }
 
                     $this->createPayrollItem(
                         $payroll,
                         $attendance,
-                        'Potongan Pulang Cepat',
-                        'Potongan pulang cepat tanggal ' .
+                        PayrollItemName::EARLY_CHECKOUT_PENALTY->value,
+                        'Pulang cepat ' .
+                            $earlyResult['minutes'] .
+                            ' menit pada tanggal ' .
                             Carbon::parse($attendance->tanggal)->format('d-m-Y'),
                         'deduction',
-                        $earlyAmount
+                        $earlyResult['amount']
                     );
                 }
 
@@ -571,9 +481,6 @@ class GeneratePayrollService
         ];
     }
 
-    /**
-     * Ambil gaji terakhir yang berlaku sampai akhir periode.
-     */
     private function getEmployeeSalary(
         Employee $employee,
         Carbon $periodEnd
@@ -585,9 +492,6 @@ class GeneratePayrollService
             ->first();
     }
 
-    /**
-     * Ambil hari libur global atau khusus kantor karyawan.
-     */
     private function getEmployeeHolidays(
         Employee $employee,
         Carbon $start,
@@ -611,19 +515,16 @@ class GeneratePayrollService
                 }
             })
             ->get()
-            ->keyBy(fn ($holiday) => Carbon::parse(
+            ->keyBy(fn($holiday) => Carbon::parse(
                 $holiday->date
             )->toDateString());
     }
 
-    /**
-     * Tambahkan pembayaran harian ke kelompok holiday.
-     */
     private function addDailyPayment(
         array &$payments,
         Holiday $holiday,
         float $amount,
-        string $name
+        PayrollItemName $name
     ): void {
         $holidayId = $holiday->id;
 
@@ -638,9 +539,6 @@ class GeneratePayrollService
         $payments[$holidayId]['amount'] += $amount;
     }
 
-    /**
-     * Cari cuti approved yang mencakup tanggal tertentu.
-     */
     private function findApprovedLeave(
         Collection $leaves,
         Carbon $date
@@ -652,21 +550,19 @@ class GeneratePayrollService
             );
         });
     }
-
-    /**
-     * Hitung denda keterlambatan.
-     *
-     * Tidak dikenakan denda jika statusAprv approved atau onTime.
-     * Denda Rp10.000 untuk setiap jam keterlambatan atau bagiannya.
-     */
+ 
     private function calculateLatePenalty(
         Attendance $attendance
     ): float {
         $statusApproval = strtolower(
-            (string) $attendance->statusAprv
+            trim((string) $attendance->statusAprv)
         );
 
-        if (in_array($statusApproval, ['approved', 'ontime'], true)) {
+        if (in_array($statusApproval, [
+            'approved',
+            'ontime',
+            'half',
+        ], true)) {
             return 0;
         }
 
@@ -681,26 +577,32 @@ class GeneratePayrollService
 
         return $lateHours * 10000;
     }
-
-    /**
-     * Hitung potongan pulang cepat.
-     *
-     * Formula:
-     * (Gaji harian / 9 jam) x jumlah jam lebih cepat.
-     *
-     * Hasil dibulatkan ke ratusan rupiah terdekat.
-     */
+ 
     private function calculateEarlyPenalty(
         Attendance $attendance,
         float $dailySalary,
         string $date
-    ): float {
-        // Tidak ada checkout aktual = tidak ada potongan.
+    ): array {
+        $statusApproval = strtolower(
+            trim((string) $attendance->statusAprv)
+        );
+
+        if ($statusApproval === 'half') {
+            return [
+                'amount' => 0,
+                'minutes' => 0,
+            ];
+        }
+
+
         if (
             empty($attendance->check_out) ||
             empty($attendance->checkout_time)
         ) {
-            return 0;
+            return [
+                'amount' => 0,
+                'minutes' => 0,
+            ];
         }
 
         $actualCheckout = Carbon::parse(
@@ -711,10 +613,6 @@ class GeneratePayrollService
             $date . ' ' . $attendance->checkout_time
         );
 
-        /*
-         * Jika jadwal shift melewati tengah malam,
-         * checkout terjadwal dianggap hari berikutnya.
-         */
         if (
             !empty($attendance->checkin_time) &&
             $attendance->checkout_time <= $attendance->checkin_time
@@ -726,9 +624,11 @@ class GeneratePayrollService
             }
         }
 
-        // Tidak pulang lebih awal.
         if ($actualCheckout->greaterThanOrEqualTo($scheduledCheckout)) {
-            return 0;
+            return [
+                'amount' => 0,
+                'minutes' => 0,
+            ];
         }
 
         $missingMinutes = $actualCheckout->diffInMinutes(
@@ -739,14 +639,12 @@ class GeneratePayrollService
 
         $amount = ($dailySalary / 9) * $missingHours;
 
-        // Pembulatan ke ratusan rupiah terdekat.
-        return (float) round($amount, -2);
+        return [
+            'amount' => (float) round($amount, -2),
+            'minutes' => $missingMinutes,
+        ];
     }
 
-    /**
-     * Hitung durasi lembur dalam jam.
-     * Mendukung lembur yang melewati tengah malam.
-     */
     private function calculateOvertimeHours(
         Overtime $overtime
     ): float {
@@ -754,13 +652,13 @@ class GeneratePayrollService
             return 0;
         }
 
-        $start = Carbon::parse(
-            $overtime->date . ' ' . $overtime->time_from
-        );
+        $date = Carbon::parse($overtime->date)->toDateString();
 
-        $end = Carbon::parse(
-            $overtime->date . ' ' . $overtime->time_to
-        );
+        $timeFrom = Carbon::parse($overtime->time_from)->format('H:i:s');
+        $timeTo = Carbon::parse($overtime->time_to)->format('H:i:s');
+
+        $start = Carbon::parse($date . ' ' . $timeFrom);
+        $end = Carbon::parse($date . ' ' . $timeTo);
 
         if ($end->lessThanOrEqualTo($start)) {
             $end->addDay();
@@ -771,9 +669,7 @@ class GeneratePayrollService
         return $minutes / 60;
     }
 
-    /**
-     * Membuat payroll item.
-     */
+
     private function createPayrollItem(
         Payroll $payroll,
         ?object $source,

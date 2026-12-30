@@ -90,6 +90,38 @@ class AttendanceController extends Controller
             'shift',
         ])->findOrFail($validated['employee_id']);
 
+        $isOnLeave = DB::table('leaves')
+            ->where('employee_id', $employee->id)
+            ->where('status', 'approved')
+            ->whereDate('start_date', '<=', $validated['tanggal'])
+            ->whereDate('end_date', '>=', $validated['tanggal'])
+            ->exists();
+
+        if ($isOnLeave) {
+            throw ValidationException::withMessages([
+                'tanggal' => 'Karyawan sedang dalam masa cuti pada tanggal tersebut. Attendance tidak dapat dibuat.',
+            ]);
+        }
+
+        $workScheduleDay = DB::table('work_schedule_days as wsd')
+            ->join('work_schedules as ws', 'ws.id', '=', 'wsd.work_schedule_id')
+            ->where('ws.employee_id', $employee->id)
+            ->whereDate('wsd.work_date', $validated['tanggal'])
+            ->select('wsd.is_off')
+            ->first();
+
+        if (!$workScheduleDay) {
+            throw ValidationException::withMessages([
+                'tanggal' => 'Jadwal kerja karyawan pada tanggal tersebut belum tersedia. Attendance tidak dapat dibuat.',
+            ]);
+        }
+
+        if ($workScheduleDay->is_off) {
+            throw ValidationException::withMessages([
+                'tanggal' => 'Tanggal tersebut merupakan hari libur karyawan. Attendance tidak dapat dibuat.',
+            ]);
+        }
+
         if (!$employee->office) {
             throw ValidationException::withMessages([
                 'employee_id' => 'Karyawan belum memiliki kantor.',
@@ -146,10 +178,6 @@ class AttendanceController extends Controller
 
         $tolerance = (int) ($shift?->toleransi_late ?? 0);
 
-        /*
-     * Status awal berdasarkan waktu aktual.
-     * Jika jadwal shift tersedia, bandingkan dengan checkin_time.
-     */
         $status = 'ontime';
         $statusCheckin = $distance <= $radius
             ? 'Tepat Waktu - Dalam Jangkauan'
@@ -236,18 +264,25 @@ class AttendanceController extends Controller
     public function approval(Request $request, Attendance $attendance)
     {
         $validated = $request->validate([
-            'statusAprv' => 'required|in:approved,rejected',
+            'statusAprv' => 'required|in:approved,rejected,half',
         ]);
 
-        if ($attendance->statusAprv !== 'pending') {
-            return back()->with('error', 'Data sudah diproses sebelumnya');
+        $currentStatus = $attendance->statusAprv;
+        $newStatus = $validated['statusAprv'];
+
+        if (in_array($currentStatus, ['approved', 'rejected', 'half'])) {
+            return back()->with('error', 'Attendance sudah diproses sebelumnya.');
+        }
+
+        if ($currentStatus === 'onTime' && $newStatus !== 'half') {
+            return back()->with('error', 'Attendance onTime hanya bisa diubah menjadi Half.');
         }
 
         $attendance->update([
-            'statusAprv' => $validated['statusAprv'],
+            'statusAprv' => $newStatus,
         ]);
 
-        return back()->with('success', 'Status approval berhasil diperbarui');
+        return back()->with('success', 'Status attendance berhasil diperbarui.');
     }
 
     public function update(Request $request, Attendance $attendance)

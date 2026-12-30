@@ -167,7 +167,7 @@ class MonitoringAbsensiController extends Controller
                     'search' => $request->search,
                     'perPage' => $perPage,
                     'office_id' => $officeId,
-                      'business_unit_id' => $businessUnitId,
+                    'business_unit_id' => $businessUnitId,
                     'date' => $date,
                 ],
 

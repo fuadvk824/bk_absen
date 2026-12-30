@@ -15,6 +15,68 @@ use Illuminate\Validation\Rule;
 
 class OffdayRequestController extends Controller
 {
+    private function resolveSubmissionPeriod(Employee $employee): array
+    {
+        $now = now();
+
+        if ($now->day >= 26) {
+            $currentStart = $now->copy()
+                ->startOfMonth()
+                ->day(26);
+        } else {
+            $currentStart = $now->copy()
+                ->startOfMonth()
+                ->subMonthNoOverflow()
+                ->day(26);
+        }
+
+        $currentEnd = $currentStart->copy()->addMonthNoOverflow()->day(25);
+        $nextStart = $currentStart->copy()->addMonthNoOverflow()->day(26);
+        $nextEnd = $nextStart->copy()->addMonthNoOverflow()->day(25);
+
+        $hasNextSchedule = WorkSchedule::query()
+            ->where('employee_id', $employee->id)
+            ->whereHas('workScheduleDays', function ($query) use (
+                $nextStart,
+                $nextEnd
+            ) {
+                $query->whereBetween('work_date', [
+                    $nextStart->toDateString(),
+                    $nextEnd->toDateString(),
+                ]);
+            })
+            ->exists();
+
+        if ($hasNextSchedule) {
+            return [
+                'period_start' => $nextStart->toDateString(),
+                'period_end' => $nextEnd->toDateString(),
+                'has_schedule' => true,
+                'is_next_period' => true,
+            ];
+        }
+
+        $hasCurrentSchedule = WorkSchedule::query()
+            ->where('employee_id', $employee->id)
+            ->whereHas('workScheduleDays', function ($query) use (
+                $currentStart,
+                $currentEnd
+            ) {
+                $query->whereBetween('work_date', [
+                    $currentStart->toDateString(),
+                    $currentEnd->toDateString(),
+                ]);
+            })
+            ->exists();
+
+        return [
+            'period_start' => $currentStart->toDateString(),
+            'period_end' => $currentEnd->toDateString(),
+            'has_schedule' => $hasCurrentSchedule,
+            'is_next_period' => false,
+        ];
+    }
+
     public function schedule(Request $request): JsonResponse
     {
         $user = $request->user();
@@ -30,24 +92,10 @@ class OffdayRequestController extends Controller
             ], 404);
         }
 
-        $now = now();
-
-        $periodBase = $now->copy()->startOfMonth();
-
-        if ($now->day < 21) {
-            $periodBase->subMonthNoOverflow();
-        }
-
-        $periodStart = $periodBase->copy()
-            ->day(26)
-            ->toDateString();
-
-        $periodEnd = $periodBase->copy()
-            ->addMonthNoOverflow()
-            ->day(25)
-            ->toDateString();
-
-        $canSubmit = $now->day >= 21 && $now->day <= 24;
+        $period = $this->resolveSubmissionPeriod($employee);
+        $periodStart = $period['period_start'];
+        $periodEnd = $period['period_end'];
+        $canSubmit = $period['has_schedule'];
 
         $query = WorkSchedule::query()
             ->where('employee_id', $employee->id)
@@ -217,6 +265,7 @@ class OffdayRequestController extends Controller
             'period_start' => $periodStart,
             'period_end' => $periodEnd,
             'can_submit' => $canSubmit,
+            'is_next_period' => $period['is_next_period'],
 
             'data' => $schedules->map(function ($schedule) use (
                 $pendingRequests
@@ -329,29 +378,18 @@ class OffdayRequestController extends Controller
                 'message' => 'Data employee tidak ditemukan.',
             ], 404);
         }
-        $now = now();
 
-        if ($now->day < 21 || $now->day > 24) {
+        $period = $this->resolveSubmissionPeriod($employee);
+
+        $periodStart = $period['period_start'];
+        $periodEnd = $period['period_end'];
+
+        if (!$period['has_schedule']) {
             return response()->json([
                 'success' => false,
-                'message' => 'Pengajuan perubahan jadwal hanya dibuka tanggal 21-24 setiap bulan.',
+                'message' => 'Jadwal kerja untuk periode pengajuan belum tersedia.',
             ], 422);
         }
-
-        $periodBase = $now->copy()->startOfMonth();
-
-        if ($now->day < 21) {
-            $periodBase->subMonthNoOverflow();
-        }
-
-        $periodStart = $periodBase->copy()
-            ->day(26)
-            ->toDateString();
-
-        $periodEnd = $periodBase->copy()
-            ->addMonthNoOverflow()
-            ->day(25)
-            ->toDateString();
 
         $validated = $request->validate([
             'reason' => ['required', 'string', 'max:1000',],

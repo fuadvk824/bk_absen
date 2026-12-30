@@ -18,6 +18,7 @@ use App\Http\Controllers\Web\LeaveController;
 use App\Http\Controllers\Web\LeaveSubmitController;
 use App\Http\Controllers\Web\LetterController;
 use App\Http\Controllers\Web\MonitoringAbsensiController;
+use App\Http\Controllers\Web\MonitoringNotReadyController;
 use App\Http\Controllers\Web\NotificationCampaignController;
 use App\Http\Controllers\Web\OffdayRequestController;
 use App\Http\Controllers\Web\OfficeController;
@@ -213,11 +214,14 @@ Route::middleware(['auth', 'verified', 'role:super-admin|admin'])->group(functio
 
             Route::get('/', [PayrollController::class,  'index',])->name('index');
             Route::post('/generate', [PayrollController::class,  'generate',])->name('generate');
-            Route::get('/{payroll}', [PayrollController::class,    'show',])->name('show');
-            Route::get('/{payroll}/pdf', [PayrollController::class,   'pdf',])->name('pdf');
+            Route::get('/{payroll}', [PayrollController::class, 'show'])
+                ->name('show');
+
+            Route::get('/{payroll}/pdf', [PayrollController::class, 'pdf'])
+                ->name('pdf');
+
             Route::patch('/{payroll}/lock', [PayrollController::class,  'lock',])->name('lock');
         });
-
 
     Route::prefix('salary')
         ->name('salary.')
@@ -273,6 +277,8 @@ Route::middleware(['auth', 'verified', 'role:super-admin|admin'])->group(functio
                 '/bulk-status',
                 [OffdayRequestController::class, 'updateBulkGroupStatus']
             )->name('updateBulkGroupStatus');
+            Route::get('/monitoring-notready', [MonitoringNotReadyController::class, 'index'])
+                ->name('monitoring-notready.index');
         });
 
     Route::prefix('assign-bpjs')
@@ -326,10 +332,13 @@ Route::middleware(['auth', 'verified', 'role:super-admin|admin'])->group(functio
     Route::prefix('reimbursement')
         ->name('reimbursement.')
         ->group(function () {
-            Route::get('/', [ReimbursementController::class, 'index'])->name('index');
-            Route::post('/store', [ReimbursementController::class, 'store'])->name('store');
-            Route::put('/{reimbursement}', [ReimbursementController::class, 'update'])->name('update');
-            Route::delete('/{reimbursement}', [ReimbursementController::class, 'destroy'])->name('destroy');
+            Route::get('/', [ReimbursementController::class, 'index'])
+                ->name('index');
+
+            Route::patch('/{reimbursement}/status', [
+                ReimbursementController::class,
+                'updateStatus'
+            ])->name('updateStatus');
         });
 
     Route::middleware(['auth', 'role:super-admin'])

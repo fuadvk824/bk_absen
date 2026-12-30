@@ -14,10 +14,11 @@ import { columnPayrolls } from './column-payroll';
 import { useTableActions } from '@/lib/useTableAction';
 
 import { Label } from '@/components/ui/label';
-import { CalendarDays, RefreshCw, Wallet } from 'lucide-react';
+import { RefreshCw, Wallet } from 'lucide-react';
 
 import { Payroll } from '@/types/payroll/payrollList';
 import GeneratePayrollDialog from './generate-payroll-dialog';
+import { DatePicker } from '@/components/date-picker';
 
 interface Props {
     payrolls: {
@@ -187,83 +188,28 @@ export default function Index({ payrolls, filters, offices, employees }: Props) 
                     <div className="space-y-1">
                         <Label className="text-[11px]">Periode Mulai</Label>
 
-                        <Input
-                            type="date"
+                        <DatePicker
                             value={localFilters.period_start}
-                            onChange={(e) => handleDateFilter('period_start', e.target.value)}
-                            className="h-7 p-4 text-xs"
+                            onChange={(value) => handleDateFilter('period_start', value)}
+                            placeholder="Pilih periode mulai"
+                            className="h-8 text-xs"
                         />
                     </div>
 
                     <div className="space-y-1">
                         <Label className="text-[11px]">Periode Akhir</Label>
 
-                        <Input
-                            type="date"
+                        <DatePicker
                             value={localFilters.period_end}
-                            onChange={(e) => handleDateFilter('period_end', e.target.value)}
-                            className="h-7 p-4 text-xs"
+                            onChange={(value) => handleDateFilter('period_end', value)}
+                            placeholder="Pilih periode akhir"
+                            className="h-8 text-xs"
                         />
                     </div>
                 </div>
 
-                {/* <Dialog open={open} onOpenChange={setOpen}>
-                    <DialogContent className="sm:max-w-lg">
-                        <DialogHeader>
-                            <DialogTitle>Generate Payroll</DialogTitle>
-
-                            <DialogDescription>
-                                Pilih periode payroll yang akan diproses. Perhitungan akan mengambil data absensi, lembur,
-                                reimbursement, dan potongan karyawan.
-                            </DialogDescription>
-                        </DialogHeader>
-
-                        <form onSubmit={handleGenerate} className="space-y-4">
-                            <div className="space-y-1">
-                                <Label>Periode Mulai</Label>
-
-                                <Input
-                                    type="date"
-                                    value={generateForm.data.period_start}
-                                    onChange={(e) => generateForm.setData('period_start', e.target.value)}
-                                    required
-                                />
-
-                                {generateForm.errors.period_start && (
-                                    <p className="text-xs text-red-500">{generateForm.errors.period_start}</p>
-                                )}
-                            </div>
-
-                            <div className="space-y-1">
-                                <Label>Periode Akhir</Label>
-
-                                <Input
-                                    type="date"
-                                    value={generateForm.data.period_end}
-                                    onChange={(e) => generateForm.setData('period_end', e.target.value)}
-                                    required
-                                />
-
-                                {generateForm.errors.period_end && (
-                                    <p className="text-xs text-red-500">{generateForm.errors.period_end}</p>
-                                )}
-                            </div>
-
-                            <div className="flex justify-end gap-2">
-                                <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-                                    Batal
-                                </Button>
-
-                                <Button type="submit" disabled={generateForm.processing}>
-                                    {generateForm.processing ? 'Memproses...' : 'Generate'}
-                                </Button>
-                            </div>
-                        </form>
-                    </DialogContent>
-                </Dialog> */}
-
                 <GeneratePayrollDialog open={open} onOpenChange={setOpen} offices={offices} employees={employees} />
-                
+
                 <DataTable<Payroll>
                     columns={columnPayrolls}
                     data={payrolls.data}

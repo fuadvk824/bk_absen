@@ -68,11 +68,7 @@ export const columnPayrolls: ColumnDef<Payroll>[] = [
         header: 'Kantor',
         cell: ({ row }) => row.original.employee?.office?.name ?? '-',
     },
-    {
-        id: 'department',
-        header: 'Departemen',
-        cell: ({ row }) => row.original.employee?.department?.name ?? '-',
-    },
+
     {
         id: 'period',
         header: 'Periode Payroll',

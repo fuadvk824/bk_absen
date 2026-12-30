@@ -7,6 +7,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { DatePicker } from '@/components/date-picker';
 
 interface OfficeOption {
     id: number;
@@ -94,17 +97,14 @@ export default function GeneratePayrollDialog({ open, onOpenChange, offices, emp
                 </DialogHeader>
 
                 <form onSubmit={handleSubmit} className="space-y-4">
-                    {/* Periode */}
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div className="space-y-1">
                             <Label htmlFor="period_start">Periode Mulai</Label>
 
-                            <Input
-                                id="period_start"
-                                type="date"
+                            <DatePicker
                                 value={form.data.period_start}
-                                onChange={(e) => form.setData('period_start', e.target.value)}
-                                required
+                                onChange={(value) => form.setData('period_start', value)}
+                                placeholder="Pilih periode mulai"
                             />
 
                             {form.errors.period_start && <p className="text-xs text-red-500">{form.errors.period_start}</p>}
@@ -113,64 +113,61 @@ export default function GeneratePayrollDialog({ open, onOpenChange, offices, emp
                         <div className="space-y-1">
                             <Label htmlFor="period_end">Periode Akhir</Label>
 
-                            <Input
-                                id="period_end"
-                                type="date"
+                            <DatePicker
                                 value={form.data.period_end}
-                                onChange={(e) => form.setData('period_end', e.target.value)}
-                                required
+                                onChange={(value) => form.setData('period_end', value)}
+                                placeholder="Pilih periode akhir"
                             />
 
                             {form.errors.period_end && <p className="text-xs text-red-500">{form.errors.period_end}</p>}
                         </div>
                     </div>
 
-                    {/* Target Generate */}
                     <div className="space-y-2">
                         <Label htmlFor="scope">Generate Untuk</Label>
 
-                        <select
-                            id="scope"
+                        <Select
                             value={form.data.scope}
-                            onChange={(e) => {
-                                form.setData('scope', e.target.value as GenerateScope);
+                            onValueChange={(value) => {
+                                form.setData('scope', value as GenerateScope);
                                 form.setData('office_id', '');
                                 form.setData('employee_ids', []);
                             }}
-                            className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
                         >
-                            <option value="all">Semua Karyawan</option>
-                            <option value="office">Per Kantor</option>
-                            <option value="employees">Karyawan Tertentu</option>
-                        </select>
+                            <SelectTrigger className="w-full">
+                                <SelectValue placeholder="Pilih target generate" />
+                            </SelectTrigger>
+
+                            <SelectContent>
+                                <SelectItem value="all">Semua Karyawan</SelectItem>
+                                <SelectItem value="office">Per Kantor</SelectItem>
+                                <SelectItem value="employees">Karyawan Tertentu</SelectItem>
+                            </SelectContent>
+                        </Select>
                     </div>
 
-                    {/* Pilih Office */}
                     {form.data.scope === 'office' && (
                         <div className="space-y-1">
                             <Label htmlFor="office_id">Pilih Kantor</Label>
 
-                            <select
-                                id="office_id"
-                                value={form.data.office_id}
-                                onChange={(e) => form.setData('office_id', e.target.value)}
-                                required
-                                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                            >
-                                <option value="">Pilih kantor</option>
+                            <Select value={form.data.office_id} onValueChange={(value) => form.setData('office_id', value)}>
+                                <SelectTrigger className="w-full">
+                                    <SelectValue placeholder="Pilih kantor" />
+                                </SelectTrigger>
 
-                                {offices.map((office) => (
-                                    <option key={office.id} value={office.id}>
-                                        {office.name}
-                                    </option>
-                                ))}
-                            </select>
+                                <SelectContent>
+                                    {offices.map((office) => (
+                                        <SelectItem key={office.id} value={String(office.id)}>
+                                            {office.name}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
 
                             {form.errors.office_id && <p className="text-xs text-red-500">{form.errors.office_id}</p>}
                         </div>
                     )}
 
-                    {/* Pilih Karyawan */}
                     {form.data.scope === 'employees' && (
                         <div className="space-y-2">
                             <div className="flex items-center justify-between">
@@ -194,11 +191,9 @@ export default function GeneratePayrollDialog({ open, onOpenChange, offices, emp
                                             key={employee.id}
                                             className="flex cursor-pointer items-center gap-2 rounded-md p-2 text-sm hover:bg-muted"
                                         >
-                                            <input
-                                                type="checkbox"
+                                            <Checkbox
                                                 checked={form.data.employee_ids.includes(employee.id)}
-                                                onChange={() => toggleEmployee(employee.id)}
-                                                className="h-4 w-4"
+                                                onCheckedChange={() => toggleEmployee(employee.id)}
                                             />
 
                                             <div className="min-w-0">

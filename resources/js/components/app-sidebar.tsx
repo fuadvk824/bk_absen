@@ -67,9 +67,18 @@ export function AppSidebar() {
                     title: 'Pengajuan Cuti',
                     href: '/leavesubmit',
                 },
+
                 {
                     title: 'Pengajuan Libur',
                     href: '/offday',
+                },
+                {
+                    title: 'Belum Pengajuan Libur',
+                    href: '/offday/monitoring-notready',
+                },
+                {
+                    title: 'Reimbursement',
+                    href: '/reimbursement',
                 },
             ],
         },
@@ -168,14 +177,10 @@ export function AppSidebar() {
                     title: 'Kategori Lembur',
                     href: '/kategori-lembur',
                 },
-                // {
-                //     title: 'Holiday',
-                //     href: '/holiday',
-                // },
-                // {
-                //     title: 'Reimbursement',
-                //     href: '/reimbursement',
-                // },
+                {
+                    title: 'Kategori Tangal Merah',
+                    href: '/holiday',
+                },
             ],
         },
         {

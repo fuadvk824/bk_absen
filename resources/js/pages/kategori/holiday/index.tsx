@@ -7,16 +7,20 @@ import { DataTable } from '@/components/table/datatable';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+
 import AppLayout from '@/layouts/app-layout';
 
 import type { PaginationMeta } from '@/types/pagination';
+import { Holiday, HolidayOfficeOption } from '@/types/kategori/holiday';
 
 import { columnHolidays } from './column-holiday';
-import { Cog, RefreshCw } from 'lucide-react';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-
 import Form from './form';
-import { Holiday, HolidayOfficeOption } from '@/types/kategori/holiday';
+
+import { CalendarHeart, RefreshCw } from 'lucide-react';
 
 interface Props {
     holidays: {
@@ -57,16 +61,34 @@ export default function Index({ holidays, offices, filters }: Props) {
     };
 
     const handleSearchChange = (value: string) => {
-        const updated = { ...localFilters, search: value };
+        const updated = {
+            ...localFilters,
+            search: value,
+        };
+
         setLocalFilters(updated);
 
-        if (searchTimeout.current) clearTimeout(searchTimeout.current);
+        if (searchTimeout.current) {
+            clearTimeout(searchTimeout.current);
+        }
 
-        if (value.trim().length < 3 && value.trim().length !== 0) return;
+        if (value.trim().length < 3 && value.trim().length !== 0) {
+            return;
+        }
 
         searchTimeout.current = setTimeout(() => {
             applyFilters(updated);
         }, 500);
+    };
+
+    const handleFilterChange = (key: 'type' | 'scope', value: string) => {
+        const updated = {
+            ...localFilters,
+            [key]: value === 'all' ? '' : value,
+        };
+
+        setLocalFilters(updated);
+        applyFilters(updated);
     };
 
     const openCreate = () => {
@@ -80,6 +102,10 @@ export default function Index({ holidays, offices, filters }: Props) {
     };
 
     const handleReset = () => {
+        if (searchTimeout.current) {
+            clearTimeout(searchTimeout.current);
+        }
+
         setIsRefreshing(true);
 
         setLocalFilters({
@@ -94,13 +120,18 @@ export default function Index({ holidays, offices, filters }: Props) {
             {},
             {
                 replace: true,
+                preserveScroll: true,
                 onFinish: () => setIsRefreshing(false),
             },
         );
     };
 
     const handlePerPage = (value: number) => {
-        const updated = { ...localFilters, perPage: value };
+        const updated = {
+            ...localFilters,
+            perPage: value,
+        };
+
         setLocalFilters(updated);
         applyFilters(updated);
     };
@@ -114,78 +145,85 @@ export default function Index({ holidays, offices, filters }: Props) {
         >
             <Head title="Hari Libur" />
 
-            <div className="space-y-4 p-5">
-                <div className="flex items-center justify-between">
-                    <h1 className="text-xl font-semibold">Data Hari Libur</h1>
+            <div className="space-y-5 p-5">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                        <h1 className="text-xl font-semibold tracking-tight">Data Hari Libur</h1>
 
-                    <div className="flex gap-2">
-                        <Button variant="outline" onClick={handleReset}>
-                            <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
-                            <span className="hidden sm:block">Refresh</span>
+                        <p className="text-sm text-muted-foreground">Kelola data hari libur dan cakupan kantor.</p>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                        <Button variant="outline" size="sm" onClick={handleReset} disabled={isRefreshing}>
+                            <RefreshCw className={`mr-2 h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+                            Refresh
                         </Button>
 
-                        <Button onClick={openCreate}>
-                            <Cog className="h-4 w-4" />
-                            <span className="hidden sm:block">Tambah</span>
+                        <Button size="sm" onClick={openCreate}>
+                            <CalendarHeart className="mr-2 h-4 w-4" />
+                            Tambah
                         </Button>
                     </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-3 rounded-xl border p-4 sm:grid-cols-2 lg:grid-cols-3">
-                    <div className="space-y-1">
-                        <Label className="text-[11px]">Nama Hari Libur</Label>
+                <div className="grid grid-cols-1 gap-3 rounded-xl border p-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="space-y-2">
+                        <Label htmlFor="search">Nama Hari Libur</Label>
+
                         <Input
-                            placeholder="Cari nama (min. 3 huruf)..."
+                            id="search"
+                            placeholder="Cari nama hari libur..."
                             value={localFilters.search}
                             onChange={(e) => handleSearchChange(e.target.value)}
-                            className="h-8"
                         />
                     </div>
 
-                    <div className="space-y-1">
-                        <Label className="text-[11px]">Tipe Libur</Label>
-                        <select
-                            value={localFilters.type}
-                            onChange={(e) => {
-                                const updated = {
-                                    ...localFilters,
-                                    type: e.target.value,
-                                };
-                                setLocalFilters(updated);
-                                applyFilters(updated);
-                            }}
-                            className="h-8 w-full rounded-md border bg-background px-3 text-sm"
+                    <div className="space-y-2">
+                        <Label>Tipe Libur</Label>
+
+                        <Select
+                            value={localFilters.type || 'all'}
+                            onValueChange={(value) => handleFilterChange('type', value)}
                         >
-                            <option value="">Semua Tipe</option>
-                            <option value="50">50%</option>
-                            <option value="100">100%</option>
-                        </select>
+                            <SelectTrigger className="w-full">
+                                <SelectValue placeholder="Semua Tipe" />
+                            </SelectTrigger>
+
+                            <SelectContent>
+                                <SelectItem value="all">Semua Tipe</SelectItem>
+
+                                <SelectItem value="50">50%</SelectItem>
+
+                                <SelectItem value="100">100%</SelectItem>
+                            </SelectContent>
+                        </Select>
                     </div>
 
-                    <div className="space-y-1">
-                        <Label className="text-[11px]">Cakupan</Label>
-                        <select
-                            value={localFilters.scope}
-                            onChange={(e) => {
-                                const updated = {
-                                    ...localFilters,
-                                    scope: e.target.value,
-                                };
-                                setLocalFilters(updated);
-                                applyFilters(updated);
-                            }}
-                            className="h-8 w-full rounded-md border bg-background px-3 text-sm"
+                    <div className="space-y-2">
+                        <Label>Cakupan</Label>
+
+                        <Select
+                            value={localFilters.scope || 'all'}
+                            onValueChange={(value) => handleFilterChange('scope', value)}
                         >
-                            <option value="">Semua Cakupan</option>
-                            <option value="global">Global</option>
-                            <option value="office">Per Kantor</option>
-                        </select>
+                            <SelectTrigger className="w-full">
+                                <SelectValue placeholder="Semua Cakupan" />
+                            </SelectTrigger>
+
+                            <SelectContent>
+                                <SelectItem value="all">Semua Cakupan</SelectItem>
+
+                                <SelectItem value="global">Global</SelectItem>
+
+                                <SelectItem value="office">Per Kantor</SelectItem>
+                            </SelectContent>
+                        </Select>
                     </div>
                 </div>
 
                 <Dialog open={open} onOpenChange={setOpen}>
-                    <DialogContent className="sm:max-w-lg">
-                        <DialogHeader>
+                    <DialogContent className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
+                        <DialogHeader className="shrink-0 border-b px-6 py-4">
                             <DialogTitle>{selectedHoliday ? 'Edit Hari Libur' : 'Tambah Hari Libur'}</DialogTitle>
 
                             <DialogDescription>

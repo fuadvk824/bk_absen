@@ -21,6 +21,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { CalendarIcon, FileSpreadsheet, Plus, RefreshCw } from 'lucide-react';
 import { format } from 'date-fns';
 import { Checkbox } from '@/components/ui/checkbox';
+import { DatePicker } from '@/components/date-picker';
 
 interface Option {
     id: number;
@@ -311,66 +312,23 @@ export default function Index({ attendances, filters, offices, businessUnits, de
 
                     <div className="space-y-1">
                         <Label>Periode</Label>
+
                         <div className="flex items-center gap-2">
-                            <Popover>
-                                <PopoverTrigger asChild>
-                                    <Button variant="outline" className="h-7 flex-1 justify-start p-4 font-normal">
-                                        <CalendarIcon className="h-3 w-3" />
-                                        {localFilters.start_date
-                                            ? format(new Date(localFilters.start_date), 'dd/MM/yyyy')
-                                            : 'From'}
-                                    </Button>
-                                </PopoverTrigger>
-                                <PopoverContent className="w-auto p-0">
-                                    <Calendar
-                                        mode="single"
-                                        selected={localFilters.start_date ? new Date(localFilters.start_date) : undefined}
-                                        onSelect={(date) =>
-                                            handleFilterChange(
-                                                localFilters,
-                                                setLocalFilters,
-                                                'start_date',
-                                                date ? format(date, 'yyyy-MM-dd') : '',
-                                            )
-                                        }
-                                        captionLayout="dropdown"
-                                        fromYear={2000}
-                                        toYear={2050}
-                                        initialFocus
-                                    />
-                                </PopoverContent>
-                            </Popover>
+                            <DatePicker
+                                value={localFilters.start_date}
+                                onChange={(value) => handleFilterChange(localFilters, setLocalFilters, 'start_date', value)}
+                                placeholder="From"
+                                className="flex-1 px-3 text-xs"
+                            />
 
                             <span className="text-[10px] whitespace-nowrap text-muted-foreground">s/d</span>
 
-                            <Popover>
-                                <PopoverTrigger asChild>
-                                    <Button variant="outline" className="h-7 flex-1 justify-start p-4 font-normal">
-                                        <CalendarIcon className="h-3 w-3" />
-                                        {localFilters.end_date
-                                            ? format(new Date(localFilters.end_date), 'dd/MM/yyyy')
-                                            : 'To'}
-                                    </Button>
-                                </PopoverTrigger>
-                                <PopoverContent className="w-auto p-0">
-                                    <Calendar
-                                        mode="single"
-                                        selected={localFilters.end_date ? new Date(localFilters.end_date) : undefined}
-                                        onSelect={(date) =>
-                                            handleFilterChange(
-                                                localFilters,
-                                                setLocalFilters,
-                                                'end_date',
-                                                date ? format(date, 'yyyy-MM-dd') : '',
-                                            )
-                                        }
-                                        captionLayout="dropdown"
-                                        fromYear={2000}
-                                        toYear={2050}
-                                        initialFocus
-                                    />
-                                </PopoverContent>
-                            </Popover>
+                            <DatePicker
+                                value={localFilters.end_date}
+                                onChange={(value) => handleFilterChange(localFilters, setLocalFilters, 'end_date', value)}
+                                placeholder="To"
+                                className="flex-1 px-3 text-xs"
+                            />
                         </div>
                     </div>
                 </div>

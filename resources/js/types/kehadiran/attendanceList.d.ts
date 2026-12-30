@@ -18,7 +18,7 @@ export interface AttendanceList {
 
     late_proof?: string | null;
     late_reason: string;
-    statusAprv: 'pending' | 'approved' | 'rejected' | 'onTime';
+    statusAprv: 'pending' | 'approved' | 'rejected' | 'onTime' | 'half';
     early_reason?: string | null;
 
     latitude_checkin: number | null;

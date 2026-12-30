@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Web;
 
+use App\Enums\PayrollItemName;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Web\PayrollResource;
 use App\Models\Attendance;
@@ -9,7 +10,6 @@ use App\Models\Employee;
 use App\Models\Office;
 use App\Models\Payroll;
 use App\Services\GeneratePayrollService;
-use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -24,7 +24,6 @@ class PayrollController extends Controller
                 'employee.department',
                 'employee.position',
                 'employee.office',
-                'items.source',
             ])
 
             ->when($request->filled('search'), function ($q) use ($request) {
@@ -64,9 +63,10 @@ class PayrollController extends Controller
             ->latest('id')
             ->paginate($perPage)
             ->withQueryString();
+
         $offices = Office::query()
             ->select('id', 'name')
-            ->orderBy('name')
+            ->orderBy('name', 'asc')
             ->get();
 
         $employees = Employee::query()
@@ -93,7 +93,6 @@ class PayrollController extends Controller
             'employees' => $employees,
         ]);
     }
-
 
     public function generate(Request $request, GeneratePayrollService $service)
     {
@@ -159,8 +158,23 @@ class PayrollController extends Controller
         );
 
         return back()->with(
-            'success', 'berhasil generate payroll'
+            'success',
+            'berhasil generate payroll'
         );
+    }
+
+    public function show(Payroll $payroll)
+    {
+        $payroll->load([
+            'employee.department',
+            'employee.position',
+            'employee.office',
+            'items.source',
+        ]);
+
+        return Inertia::render('payroll/show', [
+            'payroll' => (new PayrollResource($payroll))->resolve(),
+        ]);
     }
 
     public function lock(Payroll $payroll)
@@ -182,92 +196,111 @@ class PayrollController extends Controller
         );
     }
 
-    public function show(Payroll $payroll)
-    {
-        $payroll->load([
-            'employee.department',
-            'employee.position',
-            'employee.office',
-            'items.source',
-        ]);
-
-        return Inertia::render('payroll/show', [
-            'payroll' => new PayrollResource($payroll),
-        ]);
-    }
-
     public function pdf(Payroll $payroll)
     {
-        $payroll->load([
-            'employee.department',
-            'employee.position',
-            'employee.office',
-            'items',
-        ]);
+        $payroll->load(['items']);
+        $employee = $payroll->employee;
 
-        $additions = $payroll->items
-            ->where('type', 'addition')
-            ->values()
-            ->map(fn($item) => [
-                'name' => $item->name,
-                'keterangan' => $item->keterangan,
-                'amount' => (float) $item->amount,
-            ]);
+        $items = $payroll->items;
 
-        $deductions = $payroll->items
-            ->where('type', 'deduction')
-            ->values()
-            ->map(fn($item) => [
-                'name' => $item->name,
-                'keterangan' => $item->keterangan,
-                'amount' => (float) $item->amount,
-            ]);
+        $sumItems = fn(array $names) => (float) $items
+            ->whereIn('name', $names)
+            ->sum('amount');
 
-        $totalWorkDays = Attendance::query()
-            ->where('employee_id', $payroll->employee_id)
+        $additions = [
+            [
+                'id' => 1,
+                'name' => 'Gaji Pokok',
+                'amount' => (float) $payroll->basic_salary
+                    + $sumItems([
+                        'leave',
+                        'holiday_pay',
+                    ]),
+            ],
+            // [
+            //     'id' => 1,
+            //     'name' => 'Gaji Pokok',
+            //     'amount' => (float) $payroll->basic_salary
+            //         + $sumItems([
+            //             'leave',
+            //             'holiday_pay',
+            //         ])
+            //         - $sumItems([
+            //             'half',
+            //         ]),
+            // ],
+            [
+                'id' => 2,
+                'name' => 'Lembur',
+                'amount' => $sumItems(['overtime']),
+            ],
+            [
+                'id' => 3,
+                'name' => 'Masuk Tanggal Merah',
+                'amount' => $sumItems(['holiday_bonus']),
+            ],
+            [
+                'id' => 4,
+                'name' => 'Reimbursement',
+                'amount' => $sumItems(['reimbursement']),
+            ],
+        ];
+
+        $deductions = [
+            [
+                'id' => 1,
+                'name' => 'BPJS',
+                'amount' => $sumItems(['bpjs']),
+            ],
+            [
+                'id' => 2,
+                'name' => 'Telat & Pulang Cepat',
+                'amount' => $sumItems([
+                    'late_penalty',
+                    'early_checkout_penalty',
+                ]),
+            ],
+            [
+                'id' => 3,
+                'name' => 'Setengah Hari',
+                'amount' => $sumItems([
+                    'half',
+                ]),
+            ],
+
+        ];
+
+        $totalWorkDays = $employee?->attendance()
             ->whereBetween('tanggal', [
-                $payroll->period_start->toDateString(),
-                $payroll->period_end->toDateString(),
+                $payroll->period_start,
+                $payroll->period_end,
             ])
-            ->count();
+            ->count() ?? 0;
 
         return Inertia::render('payroll/slip-gaji', [
             'payroll' => [
                 'id' => $payroll->id,
-
-                'period_start' => $payroll->period_start
-                    ->translatedFormat('d F Y'),
-
-                'period_end' => $payroll->period_end
-                    ->translatedFormat('d F Y'),
-
+                'period_start' => $payroll->period_start?->format('Y-m-d'),
+                'period_end' => $payroll->period_end?->format('Y-m-d'),
                 'basic_salary' => (float) $payroll->basic_salary,
-
                 'total_additions' => (float) $payroll->total_additions,
-
                 'total_deductions' => (float) $payroll->total_deductions,
-
                 'net_salary' => (float) $payroll->net_salary,
-
                 'is_locked' => $payroll->is_locked,
             ],
 
             'employee' => [
-                'name' => $payroll->employee->name,
-
-                'employee_code' => $payroll->employee->employee_code,
-
-                'office' => $payroll->employee->office?->name,
-
-                'department' => $payroll->employee->department?->name,
-
-                'position' => $payroll->employee->position?->name,
+                'id' => $employee?->id,
+                'name' => $employee?->name,
+                'employee_code' => $employee?->employee_code,
+                'daily_salary' => $employee?->salaries()
+                    ->whereDate('effective_from', '<=', $payroll->period_start)
+                    ->orderByDesc('effective_from')
+                    ->value('daily_salary'),
             ],
 
             'additions' => $additions,
-
             'deductions' => $deductions,
-
             'totalWorkDays' => $totalWorkDays,
         ]);
     }

@@ -3,7 +3,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import type { AttendanceList } from '@/types/kehadiran/attendanceList';
 
 import { Button } from '@/components/ui/button';
-import { Check, File, X } from 'lucide-react';
+import { Check, Clock, File, X } from 'lucide-react';
 import { router } from '@inertiajs/react';
 import { route } from 'ziggy-js';
 import { toast } from 'sonner';
@@ -32,7 +32,7 @@ const handleToast = (page: any) => {
     if (flash?.error) toast.error(flash.error);
 };
 
-const updateApproval = (id: number, status: 'approved' | 'rejected') => {
+const updateApproval = (id: number, status: 'approved' | 'rejected' | 'half') => {
     router.put(
         route('attendance.approval', { attendance: id }),
         { statusAprv: status },
@@ -93,19 +93,23 @@ export const columnAttendances: ColumnDef<AttendanceList>[] = [
             return <img src={image} alt="Checkin" className="h-16 w-16 rounded border object-cover" />;
         },
     },
-
+ 
     {
         accessorKey: 'status_checkin',
         header: 'Status Masuk',
         cell: ({ row }) => {
             const attendance = row.original;
             const status = attendance.status_checkin ?? '-';
+
             const isTepatWaktu = status.includes('Tepat Waktu');
             const isTerlambatDenganToleransi = status.includes('Terlambat Dengan Toleransi');
             const isTerlambatTanpaToleransi = status.includes('Terlambat Tanpa Toleransi');
 
             const isDalamJangkauan = status.includes('Dalam Jangkauan');
             const isLuarJangkauan = status.includes('Luar Jangkauan');
+
+            const isHalf = attendance.statusAprv === 'half';
+            const isProcessed = ['approved', 'rejected', 'half'].includes(attendance.statusAprv);
 
             const waktuClass = isTepatWaktu
                 ? 'bg-green-100 text-green-700'
@@ -133,6 +137,7 @@ export const columnAttendances: ColumnDef<AttendanceList>[] = [
                                     ? 'Terlambat Tanpa Toleransi'
                                     : '-'}
                         </span>
+
                         <span>-</span>
 
                         <span className={`w-fit rounded-md px-2 py-1 text-xs font-medium ${jangkauanClass}`}>
@@ -140,105 +145,144 @@ export const columnAttendances: ColumnDef<AttendanceList>[] = [
                         </span>
                     </div>
 
-                    <div className={`${attendance.statusAprv == 'onTime' ? 'hidden' : 'flex items-center gap-2'}`}>
+                    <div className="flex items-center gap-2">
+                        {isTerlambatTanpaToleransi && (
+                            <>
+                                <AlertDialog>
+                                    <AlertDialogTrigger asChild>
+                                        <Button size="icon" variant="default">
+                                            <File className="h-4 w-4" />
+                                        </Button>
+                                    </AlertDialogTrigger>
+
+                                    <AlertDialogContent>
+                                        <AlertDialogHeader className="gap-0">
+                                            <AlertDialogTitle>Detail Keterlambatan</AlertDialogTitle>
+                                            <AlertDialogDescription>
+                                                Alasan keterlambatan beserta bukti
+                                            </AlertDialogDescription>
+                                        </AlertDialogHeader>
+
+                                        <div className="flex flex-col gap-3 text-sm">
+                                            <div>
+                                                <span className="font-semibold">Alasan:</span>
+                                                <p>{attendance.late_reason ?? '-'}</p>
+                                            </div>
+
+                                            <div>
+                                                <span className="font-semibold">Bukti:</span>
+                                                {attendance.late_proof ? (
+                                                    <img
+                                                        src={attendance.late_proof}
+                                                        alt="Bukti Terlambat"
+                                                        className="mt-2 max-h-40 rounded border object-cover"
+                                                    />
+                                                ) : (
+                                                    <p>-</p>
+                                                )}
+                                            </div>
+                                        </div>
+
+                                        <AlertDialogFooter>
+                                            <AlertDialogCancel>Tutup</AlertDialogCancel>
+                                        </AlertDialogFooter>
+                                    </AlertDialogContent>
+                                </AlertDialog>
+
+                                <AlertDialog>
+                                    <AlertDialogTrigger asChild>
+                                        <Button
+                                            size="icon"
+                                            className="bg-green-500 hover:bg-green-600"
+                                            disabled={isProcessed}
+                                        >
+                                            <Check className="h-4 w-4 text-white" />
+                                        </Button>
+                                    </AlertDialogTrigger>
+
+                                    <AlertDialogContent>
+                                        <AlertDialogHeader>
+                                            <AlertDialogTitle>Approve Keterlambatan</AlertDialogTitle>
+                                            <AlertDialogDescription>
+                                                Apakah Anda yakin ingin menandai kehadiran{' '}
+                                                <span className="font-semibold">{attendance.nama_karyawan}</span> ini sebagai
+                                                keterlambatan yang disetujui?
+                                            </AlertDialogDescription>
+                                        </AlertDialogHeader>
+
+                                        <AlertDialogFooter>
+                                            <AlertDialogCancel>Batal</AlertDialogCancel>
+                                            <AlertDialogAction
+                                                className="bg-green-600"
+                                                onClick={() => updateApproval(attendance.id, 'approved')}
+                                            >
+                                                Approve
+                                            </AlertDialogAction>
+                                        </AlertDialogFooter>
+                                    </AlertDialogContent>
+                                </AlertDialog>
+
+                                <AlertDialog>
+                                    <AlertDialogTrigger asChild>
+                                        <Button size="icon" className="bg-red-500 hover:bg-red-600" disabled={isProcessed}>
+                                            <X className="h-4 w-4" />
+                                        </Button>
+                                    </AlertDialogTrigger>
+
+                                    <AlertDialogContent>
+                                        <AlertDialogHeader>
+                                            <AlertDialogTitle>Reject Keterlambatan</AlertDialogTitle>
+                                            <AlertDialogDescription>
+                                                Apakah Anda yakin ingin menandai kehadiran{' '}
+                                                <span className="font-semibold">{attendance.nama_karyawan}</span> ini sebagai
+                                                keterlambatan yang tidak disetujui?
+                                            </AlertDialogDescription>
+                                        </AlertDialogHeader>
+
+                                        <AlertDialogFooter>
+                                            <AlertDialogCancel>Batal</AlertDialogCancel>
+                                            <AlertDialogAction
+                                                className="bg-red-600"
+                                                onClick={() => updateApproval(attendance.id, 'rejected')}
+                                            >
+                                                Reject
+                                            </AlertDialogAction>
+                                        </AlertDialogFooter>
+                                    </AlertDialogContent>
+                                </AlertDialog>
+                            </>
+                        )}
+
                         <AlertDialog>
                             <AlertDialogTrigger asChild>
-                                <Button size="icon" variant="default">
-                                    <File className="h-4 w-4" />
-                                </Button>
-                            </AlertDialogTrigger>
-
-                            <AlertDialogContent>
-                                <AlertDialogHeader className="gap-0">
-                                    <AlertDialogTitle>Detail Keterlambatan</AlertDialogTitle>
-                                    <AlertDialogDescription>Alasan keterlambatan beserta bukti</AlertDialogDescription>
-                                </AlertDialogHeader>
-
-                                <div className="flex flex-col gap-3 text-sm">
-                                    <div>
-                                        <span className="font-semibold">Alasan:</span>
-                                        <p>{attendance.late_reason ?? '-'}</p>
-                                    </div>
-
-                                    <div>
-                                        <span className="font-semibold">Bukti:</span>
-                                        {attendance.late_proof ? (
-                                            <img
-                                                src={attendance.late_proof}
-                                                alt="Bukti Terlambat"
-                                                className="mt-2 max-h-40 rounded border object-cover"
-                                            />
-                                        ) : (
-                                            <p>-</p>
-                                        )}
-                                    </div>
-                                </div>
-
-                                <AlertDialogFooter>
-                                    <AlertDialogCancel>Tutup</AlertDialogCancel>
-                                </AlertDialogFooter>
-                            </AlertDialogContent>
-                        </AlertDialog>
-                        <AlertDialog>
-                            <AlertDialogTrigger asChild>
-                                <Button
-                                    size="icon"
-                                    className="bg-green-600 hover:bg-green-700"
-                                    disabled={attendance.statusAprv !== 'pending'}
-                                >
-                                    <Check className="h-4 w-4 text-white" />
+                                <Button size="icon" className="bg-slate-500 hover:bg-slate-600" disabled={isProcessed}>
+                                    <Clock className="h-4 w-4 text-white" />
                                 </Button>
                             </AlertDialogTrigger>
 
                             <AlertDialogContent>
                                 <AlertDialogHeader>
-                                    <AlertDialogTitle>Approve Keterlambatan</AlertDialogTitle>
+                                    <AlertDialogTitle>Konfirmasi Setengah Hari</AlertDialogTitle>
                                     <AlertDialogDescription>
-                                        Yakin ingin approve <span className="font-semibold">{attendance.nama_karyawan}</span>
-                                        ?
+                                        Apakah Anda yakin ingin menandai kehadiran{' '}
+                                        <span className="font-semibold">{attendance.nama_karyawan}</span> ini sebagai masuk
+                                        setengah hari?
                                     </AlertDialogDescription>
                                 </AlertDialogHeader>
 
                                 <AlertDialogFooter>
                                     <AlertDialogCancel>Batal</AlertDialogCancel>
-                                    <AlertDialogAction
-                                        className="bg-green-600"
-                                        onClick={() => updateApproval(attendance.id, 'approved')}
-                                    >
-                                        Approve
-                                    </AlertDialogAction>
-                                </AlertDialogFooter>
-                            </AlertDialogContent>
-                        </AlertDialog>
-                        <AlertDialog>
-                            <AlertDialogTrigger asChild>
-                                <Button size="icon" variant="destructive" disabled={attendance.statusAprv !== 'pending'}>
-                                    <X className="h-4 w-4" />
-                                </Button>
-                            </AlertDialogTrigger>
-
-                            <AlertDialogContent>
-                                <AlertDialogHeader>
-                                    <AlertDialogTitle>Reject Keterlambatan</AlertDialogTitle>
-                                    <AlertDialogDescription>
-                                        Yakin ingin reject <span className="font-semibold">{attendance.nama_karyawan}</span>?
-                                    </AlertDialogDescription>
-                                </AlertDialogHeader>
-
-                                <AlertDialogFooter>
-                                    <AlertDialogCancel>Batal</AlertDialogCancel>
-                                    <AlertDialogAction
-                                        className="bg-red-600"
-                                        onClick={() => updateApproval(attendance.id, 'rejected')}
-                                    >
-                                        Reject
+                                    <AlertDialogAction onClick={() => updateApproval(attendance.id, 'half')}>
+                                        Setengah Hari
                                     </AlertDialogAction>
                                 </AlertDialogFooter>
                             </AlertDialogContent>
                         </AlertDialog>
 
-                        <span className={`rounded-md border bg-white px-3.5 py-2.5 text-xs font-medium`}>
-                            {attendance.statusAprv}
+                        <span
+                            className={`rounded-md border px-3.5 py-2.5 text-xs font-medium bg-white min-w-28`}
+                        >
+                            {attendance.statusAprv == 'half' ? 'setengah hari' : attendance.statusAprv}
                         </span>
                     </div>
                 </div>

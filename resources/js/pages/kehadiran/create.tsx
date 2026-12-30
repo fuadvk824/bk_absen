@@ -6,13 +6,15 @@ import AppLayout from '@/layouts/app-layout';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 import AttendanceLocationPicker from './attendance-location-picker';
 import { useMemo, useState } from 'react';
 import { Search, Check, ChevronsUpDown } from 'lucide-react';
 
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { toast } from 'sonner';
+import { DatePicker } from '@/components/date-picker';
+import { TimePicker } from '@/components/time-picker';
 
 interface Office {
     id: number;
@@ -88,7 +90,13 @@ export default function CreateAttendance({ employees }: Props) {
     const submit = (event: React.FormEvent) => {
         event.preventDefault();
 
-        post(route('attendance.store'));
+        post(route('attendance.store'), {
+            onError: (errors) => {
+                if (errors.tanggal) {
+                    toast.error(errors.tanggal);
+                }
+            },
+        });
     };
 
     return (
@@ -124,7 +132,7 @@ export default function CreateAttendance({ employees }: Props) {
 
                 <form onSubmit={submit} className="space-y-5">
                     <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-                        <div className="space-y-2">
+                        <div className="space-y-1">
                             <Label htmlFor="employee-search">Nama Karyawan</Label>
 
                             <Popover open={employeeDropdownOpen} onOpenChange={setEmployeeDropdownOpen}>
@@ -176,7 +184,7 @@ export default function CreateAttendance({ employees }: Props) {
                                                         setEmployeeSearch('');
                                                         setEmployeeDropdownOpen(false);
                                                     }}
-                                                    className="flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm hover:bg-accent hover:text-accent-foreground"
+                                                    className="flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-xs hover:bg-accent hover:text-accent-foreground"
                                                 >
                                                     <span className="min-w-0">
                                                         <span className="block truncate font-medium">{employee.name}</span>
@@ -205,7 +213,7 @@ export default function CreateAttendance({ employees }: Props) {
                             {errors.employee_id && <p className="text-sm text-destructive">{errors.employee_id}</p>}
                         </div>
 
-                        <div className="space-y-2">
+                        <div className="space-y-1">
                             <Label>Kantor</Label>
 
                             <Input readOnly value={office?.name ?? 'Pilih karyawan terlebih dahulu'} />
@@ -217,30 +225,28 @@ export default function CreateAttendance({ employees }: Props) {
                             )}
                         </div>
 
-                        <div className="space-y-2">
+                        <div className="space-y-1">
                             <Label>Tanggal *</Label>
 
-                            <Input
-                                type="date"
+                            <DatePicker
                                 value={data.tanggal}
-                                onChange={(event) => setData('tanggal', event.target.value)}
-                                required
+                                onChange={(value) => setData('tanggal', value)}
+                                placeholder="Pilih tanggal"
                             />
 
-                            {errors.tanggal && <p className="text-sm text-red-600">{errors.tanggal}</p>}
+                            {errors.tanggal && <p className="text-sm text-destructive">{errors.tanggal}</p>}
                         </div>
 
-                        <div className="space-y-2">
+                        <div className="space-y-1">
                             <Label>Waktu Check-in *</Label>
 
-                            <Input
-                                type="time"
+                            <TimePicker
                                 value={data.check_in}
-                                onChange={(event) => setData('check_in', event.target.value)}
-                                required
+                                onChange={(value) => setData('check_in', value)}
+                                placeholder="Pilih waktu check-in"
                             />
 
-                            {errors.check_in && <p className="text-sm text-red-600">{errors.check_in}</p>}
+                            {errors.check_in && <p className="text-sm text-destructive">{errors.check_in}</p>}
                         </div>
                     </div>
 
@@ -262,7 +268,6 @@ export default function CreateAttendance({ employees }: Props) {
                                 office={office}
                                 latitude={data.latitude_checkin}
                                 longitude={data.longitude_checkin}
-                               
                                 onSelect={(latitude, longitude) => {
                                     setData({
                                         ...data,
@@ -278,7 +283,7 @@ export default function CreateAttendance({ employees }: Props) {
                         )}
 
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <div className="space-y-2">
+                            <div className="space-y-1">
                                 <Label>Latitude Check-in *</Label>
 
                                 <Input readOnly value={data.latitude_checkin ?? ''} placeholder="Klik titik pada peta" />
@@ -288,7 +293,7 @@ export default function CreateAttendance({ employees }: Props) {
                                 )}
                             </div>
 
-                            <div className="space-y-2">
+                            <div className="space-y-1">
                                 <Label>Longitude Check-in *</Label>
 
                                 <Input readOnly value={data.longitude_checkin ?? ''} placeholder="Klik titik pada peta" />
